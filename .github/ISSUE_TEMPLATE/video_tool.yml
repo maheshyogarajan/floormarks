@@ -1,0 +1,37 @@
+name: I tried it with a video tool
+description: Say how well a video tool followed the plan. Good and bad results both help.
+labels: [result]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Video tool and model
+      placeholder: "for example: Seedance 2.6 Flash"
+    validations:
+      required: true
+  - type: dropdown
+    id: version
+    attributes:
+      label: Version of Floormarks
+      options: [light, mid, full]
+    validations:
+      required: true
+  - type: dropdown
+    id: held
+    attributes:
+      label: Did people stay where the plan put them?
+      options: ["yes", "mostly", "no"]
+    validations:
+      required: true
+  - type: textarea
+    id: given
+    attributes:
+      label: What did you give the tool?
+      placeholder: "for example: prompt.txt, start.png and end.png as reference pictures, two character pictures"
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Pictures or a link to the clip are welcome. If you used "record", add the line from attempts.jsonl.
+    validations:
+      required: true

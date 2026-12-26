@@ -1,0 +1,418 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "floormarks.clip/1",
+  "title": "Floormarks clip, format 1 (output)",
+  "description": "Everything a video tool needs to make one clip, and what the finished clip must show. Written as clip.json in every clip folder.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "floormarks.clip/1"
+    },
+    "made_by": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "edition": {
+          "type": "string",
+          "enum": [
+            "light",
+            "mid",
+            "full"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "edition"
+      ],
+      "additionalProperties": false
+    },
+    "place": {
+      "type": "string"
+    },
+    "clip": {
+      "type": "string",
+      "description": "id of the clip"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "of": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seconds": {
+      "type": "number"
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "ratio": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ratio",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "prompt": {
+      "type": "string",
+      "description": "full wording"
+    },
+    "prompt_short": {
+      "type": "string",
+      "description": "for tools with a small text limit"
+    },
+    "files": {
+      "type": "object",
+      "description": "names in the same folder. start and end are plan pictures: use them as references, never as the first frame itself",
+      "properties": {
+        "map": {
+          "type": "string"
+        },
+        "motion": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "start_depth": {
+          "type": "string"
+        },
+        "end_depth": {
+          "type": "string"
+        },
+        "start_pose": {
+          "type": "string"
+        },
+        "end_pose": {
+          "type": "string"
+        },
+        "start_mask": {
+          "type": "string"
+        },
+        "end_mask": {
+          "type": "string"
+        },
+        "motion_video": {
+          "type": "string",
+          "description": "the same with the people drawn in every moment"
+        },
+        "guide_video": {
+          "type": "string",
+          "description": "the empty set as the moving camera sees it: the best reference video for a moving camera"
+        }
+      },
+      "required": [
+        "map",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "join": {
+      "type": "object",
+      "properties": {
+        "previous": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "id of the clip before"
+        },
+        "same_camera": {
+          "type": "boolean"
+        },
+        "meant_jump": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_frame": {
+          "type": "string",
+          "enum": [
+            "free",
+            "last_frame_of_previous",
+            "make_from_start_picture"
+          ],
+          "description": "free: nothing to join. last_frame_of_previous: use that real frame. make_from_start_picture: the camera is new, so make a first frame from the start picture and the look of the real people"
+        }
+      },
+      "required": [
+        "previous",
+        "same_camera",
+        "meant_jump",
+        "first_frame"
+      ],
+      "additionalProperties": false
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "look": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "description": "colour of the figure in the plan pictures"
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "pictures of the character: files, named from this folder, or web addresses"
+          },
+          "keep": {
+            "type": "string",
+            "description": "what must look the same in every clip"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "look",
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/camera"
+        },
+        "end": {
+          "$ref": "#/$defs/camera"
+        },
+        "path": {
+          "type": "array",
+          "description": "only when the camera is moved at beats or in a circle: where it is, twice a second",
+          "items": {
+            "type": "object",
+            "properties": {
+              "t": {
+                "type": "number",
+                "description": "seconds from the start of the clip"
+              },
+              "at": {
+                "$ref": "#/$defs/xy"
+              },
+              "up": {
+                "type": "number"
+              },
+              "aim": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "lens": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "t",
+              "at",
+              "up",
+              "aim",
+              "lens"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "type": "object",
+      "description": "what the first and the last frame must show, for each person id",
+      "properties": {
+        "start": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/expected"
+          }
+        },
+        "end": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/expected"
+          }
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "made_by",
+    "place",
+    "clip",
+    "order",
+    "of",
+    "seconds",
+    "frame",
+    "prompt",
+    "prompt_short",
+    "files",
+    "join",
+    "people",
+    "camera",
+    "expected"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "xy": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[x, y] in metres on the map: x to the right, y up the map"
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/xy"
+        },
+        "up": {
+          "type": "number"
+        },
+        "aim": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "lens": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "at",
+        "up",
+        "aim",
+        "lens"
+      ],
+      "additionalProperties": false
+    },
+    "expected": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "how far across the picture the hips are, 0 left to 1 right"
+        },
+        "feet": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "how far down the picture the floor under the hips is, 0 top to 1 bottom"
+        },
+        "head": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "how far down the top of the head is"
+        },
+        "facing": {
+          "type": "number",
+          "description": "degrees as seen in the picture: 0 faces the camera, 90 frame right, -90 frame left, 180 away. For somebody lying down: where the head points"
+        },
+        "facing_word": {
+          "type": "string",
+          "enum": [
+            "camera",
+            "three-quarter-right",
+            "frame-right",
+            "away-right",
+            "away",
+            "away-left",
+            "frame-left",
+            "three-quarter-left"
+          ]
+        },
+        "pose": {
+          "type": "string",
+          "enum": [
+            "stand",
+            "walk",
+            "run",
+            "bend",
+            "sit",
+            "sit_floor",
+            "kneel",
+            "crouch",
+            "lie_back",
+            "lie_front",
+            "lie_left",
+            "lie_right"
+          ]
+        },
+        "visible": {
+          "type": "number",
+          "description": "share of the body in the picture, 0 to 1"
+        }
+      },
+      "required": [
+        "x",
+        "feet",
+        "head",
+        "facing",
+        "facing_word",
+        "pose",
+        "visible"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

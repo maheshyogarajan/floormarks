@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "floormarks.attempt/1",
+  "title": "Floormarks attempt, format 1 (result)",
+  "description": "One finished try at a clip: how it was made and what it really shows. record adds score, fits, misses and corrections, and keeps it as a line in attempts.jsonl.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "floormarks.attempt/1"
+    },
+    "clip": {
+      "type": "string",
+      "description": "id of the clip"
+    },
+    "tool": {
+      "type": "string",
+      "description": "the video tool, by its name"
+    },
+    "model": {
+      "type": "string"
+    },
+    "settings": {
+      "type": "object",
+      "description": "anything that may change the result: resolution, seed, prompt enhancement"
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "what the tool was given: prompt, prompt_short, start, end, map, first_frame, last_frame, guide_video, motion_video, character_pictures"
+    },
+    "video": {
+      "type": "string",
+      "description": "file or address of the finished clip"
+    },
+    "cost": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "description": "credits, USD"
+        }
+      },
+      "required": [
+        "amount",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "observed": {
+      "type": "object",
+      "description": "what the real first and last frame show, for each person id",
+      "properties": {
+        "start": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/seen_person"
+          }
+        },
+        "end": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/seen_person"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "note": {
+      "type": "string"
+    },
+    "at": {
+      "type": "string",
+      "description": "when it was recorded, UTC; filled in"
+    },
+    "score": {
+      "type": "number",
+      "description": "0 to 100; filled in"
+    },
+    "fits": {
+      "type": "boolean",
+      "description": "nothing is off by more than the limits; filled in"
+    },
+    "misses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/miss"
+      }
+    },
+    "corrections": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "sentences to add to the prompt of the next try; filled in"
+    }
+  },
+  "required": [
+    "clip",
+    "tool",
+    "observed"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "seen_person": {
+      "type": "object",
+      "properties": {
+        "missing": {
+          "type": "boolean",
+          "description": "true if the person cannot be seen although they should be"
+        },
+        "x": {
+          "type": "number",
+          "description": "hips, 0 left to 1 right",
+          "minimum": -0.5,
+          "maximum": 1.5
+        },
+        "feet": {
+          "type": "number",
+          "description": "lowest point on the floor, 0 top to 1 bottom",
+          "minimum": -0.5,
+          "maximum": 1.5
+        },
+        "facing": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "camera",
+                "three-quarter-right",
+                "frame-right",
+                "away-right",
+                "away",
+                "away-left",
+                "frame-left",
+                "three-quarter-left"
+              ]
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "description": "as seen in the picture. For somebody lying down: where the head points"
+        },
+        "pose": {
+          "type": "string",
+          "enum": [
+            "stand",
+            "walk",
+            "run",
+            "bend",
+            "sit",
+            "sit_floor",
+            "kneel",
+            "crouch",
+            "lie_back",
+            "lie_front",
+            "lie_left",
+            "lie_right"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "miss": {
+      "type": "object",
+      "properties": {
+        "who": {
+          "type": "string"
+        },
+        "moment": {
+          "type": "string",
+          "enum": [
+            "start",
+            "end"
+          ]
+        },
+        "what": {
+          "type": "string",
+          "enum": [
+            "missing",
+            "place",
+            "facing",
+            "pose"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "who",
+        "moment",
+        "what",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

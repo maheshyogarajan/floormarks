@@ -1,0 +1,11 @@
+{
+ "format": "floormarks.character/1",
+ "name": "Kira",
+ "look": "woman of about 30, bright yellow rain jacket, black trousers, short silver hair",
+ "height": 1.7,
+ "color": "#f2c230",
+ "pictures": [
+  "kira.jpg"
+ ],
+ "keep": "hood down, short silver hair showing"
+}

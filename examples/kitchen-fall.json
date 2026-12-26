@@ -1,0 +1,29 @@
+{
+  "_note": "Mara slips and falls. In clip 2 the camera is somewhere else, and she must still lie the same way.",
+  "place": {"name": "Kitchen", "width": 5, "depth": 4, "walls": 2.6},
+  "frame": "16:9",
+  "things": {
+    "table": {"at": [4.2, 2.9], "size": [1.2, 0.8], "height": 0.75, "color": "#a9744f"},
+    "window": {"at": [2.4, 3.95], "size": [1.6, 0.1], "base": 1, "height": 1.1, "color": "#7fb3d5"}
+  },
+  "people": {
+    "mara": {"name": "Mara", "look": "red coat, short dark hair", "color": "#d1495b", "height": 1.68},
+    "tom": {"name": "Tom", "look": "grey suit, glasses", "color": "#2e86ab", "height": 1.82}
+  },
+  "clips": [
+    {
+      "id": "1", "seconds": 4,
+      "camera": {"at": [2.4, -2], "up": 1.5, "aim": [2.4, 1.8], "aim_up": 0.9, "lens": 30},
+      "start": {"mara": {"at": [2, 1.8], "facing": "tom"}, "tom": {"at": [3.4, 1.6], "facing": "mara", "look": "mara"}},
+      "beats": [{"t": 1.5, "mara": {"arrows": {"torso": [0, -0.6, 0.8], "left_arm": [-0.7, 0.4, 0.5], "right_arm": [0.7, 0.4, 0.5]}}}],
+      "action": "Mara slips and falls backward. Tom drops to a crouch and reaches toward her.",
+      "end": {"mara": {"at": [1.5, 1.8], "pose": "lie_back"}, "tom": {"at": [3, 1.6], "pose": "crouch"}}
+    },
+    {
+      "id": "2", "seconds": 4,
+      "camera": {"at": [0.4, -1.2], "up": 1.6, "aim": [2.1, 1.75], "aim_up": 0.55, "lens": 32},
+      "action": "Tom kneels down beside her. Mara does not move.",
+      "end": {"tom": {"at": [2.2, 1.25], "pose": "kneel", "facing": "mara"}}
+    }
+  ]
+}

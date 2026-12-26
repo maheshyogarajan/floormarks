@@ -1,0 +1,37 @@
+{
+  "name": "floormarks",
+  "description": "Keeps people in the same place, direction and pose from one AI video clip to the next.",
+  "owner": {"name": "maheshyogarajan"},
+  "plugins": [
+    {
+      "name": "floormarks-light",
+      "source": "./skills/floormarks-light",
+      "version": "0.1.0",
+      "description": "A top-view map with a circle and an arrow for each person. The smallest version.",
+      "homepage": "https://github.com/maheshyogarajan/floormarks",
+      "license": "MIT",
+      "category": "video",
+      "tags": ["ai-video", "continuity", "storyboard", "blocking"]
+    },
+    {
+      "name": "floormarks-mid",
+      "source": "./skills/floormarks-mid",
+      "version": "0.1.0",
+      "description": "Each person as a few 3D arrows: body, head, legs, and arms when needed.",
+      "homepage": "https://github.com/maheshyogarajan/floormarks",
+      "license": "MIT",
+      "category": "video",
+      "tags": ["ai-video", "continuity", "storyboard", "pose"]
+    },
+    {
+      "name": "floormarks-full",
+      "source": "./skills/floormarks-full",
+      "version": "0.1.0",
+      "description": "Full 3D bodies from each shot's camera, with depth, pose and mask images and movement.",
+      "homepage": "https://github.com/maheshyogarajan/floormarks",
+      "license": "MIT",
+      "category": "video",
+      "tags": ["ai-video", "continuity", "previs", "3d", "controlnet"]
+    }
+  ]
+}

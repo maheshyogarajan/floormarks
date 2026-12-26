@@ -1,0 +1,454 @@
+{
+ "floormarks": 1,
+ "place": {
+  "name": "City rooftop at night",
+  "look": "photorealistic live-action film, deep night, black sky, heavy rain, wet black roof with puddles, bright city lights far behind on every side, cold blue light, one red steel door in a concrete stair house, a steel ventilation box, a low roof wall",
+  "width": 12,
+  "depth": 8
+ },
+ "frame": "16:9",
+ "things": {
+  "stairhouse": {
+   "at": [
+    10.6,
+    4
+   ],
+   "size": [
+    1.6,
+    2.4
+   ],
+   "height": 2.7,
+   "color": "#59606b",
+   "label": "concrete stair house"
+  },
+  "door": {
+   "at": [
+    9.75,
+    4
+   ],
+   "size": [
+    0.1,
+    1.0
+   ],
+   "height": 2.1,
+   "color": "#d11f2a",
+   "label": "red steel door"
+  },
+  "vent": {
+   "at": [
+    1.2,
+    6.6
+   ],
+   "size": [
+    1.8,
+    1.2
+   ],
+   "height": 1.5,
+   "color": "#6d7f8a",
+   "label": "steel ventilation box"
+  }
+ },
+ "people": {
+  "kira": {
+   "card": "characters/kira.json"
+  },
+  "rook": {
+   "card": "characters/rook.json"
+  }
+ },
+ "clips": [
+  {
+   "id": "1",
+   "seconds": 10,
+   "camera": {
+    "at": [
+     4.6,
+     -0.6
+    ],
+    "up": 0.6,
+    "aim": [
+     5.2,
+     4
+    ],
+    "aim_up": 1.0,
+    "lens": 26
+   },
+   "start": {
+    "kira": {
+     "at": [
+      4.5,
+      4
+     ],
+     "facing": "east",
+     "arrows": {
+      "left_arm": [
+       0.1,
+       0.6,
+       0.25
+      ],
+      "right_arm": [
+       -0.05,
+       0.45,
+       0.3
+      ]
+     }
+    },
+    "rook": {
+     "at": [
+      6.0,
+      4
+     ],
+     "facing": "west",
+     "arrows": {
+      "right_arm": [
+       0.45,
+       -0.1,
+       0.6
+      ]
+     }
+    }
+   },
+   "action": "One continuous martial-arts strike sequence in the rain. Rook swings the glowing baton at Kira's head; she leans back and it misses her face. He swings again and she ducks under it. She rises and drives a straight punch into his chest. She follows with a hard side kick to his stomach that lifts him off his feet. He flies backward and slams down flat on his back in a sheet of water in front of the red door. Kira lowers her fists, walks forward and stands at his feet.",
+   "beats": [
+    {
+     "t": 1.5,
+     "rook": {
+      "at": [
+       5.55,
+       4
+      ],
+      "arrows": {
+       "left_leg": [
+        0,
+        0.35,
+        -0.92
+       ],
+       "right_leg": [
+        0,
+        -0.4,
+        -0.9
+       ],
+       "right_arm": [
+        -0.25,
+        0.95,
+        0.2
+       ],
+       "torso": [
+        0,
+        0.25,
+        0.95
+       ]
+      }
+     },
+     "kira": {
+      "at": [
+       4.4,
+       4
+      ],
+      "arrows": {
+       "torso": [
+        0,
+        -0.5,
+        0.85
+       ],
+       "left_arm": [
+        -0.4,
+        0.3,
+        0.4
+       ],
+       "right_arm": [
+        0.4,
+        0.3,
+        0.3
+       ]
+      }
+     },
+     "camera": {
+      "orbit": 60,
+      "distance": 3.5,
+      "up": 1.5
+     }
+    },
+    {
+     "t": 2.7,
+     "rook": {
+      "arrows": {
+       "right_arm": [
+        -0.85,
+        0.45,
+        0.1
+       ],
+       "torso": [
+        -0.15,
+        0.35,
+        0.9
+       ]
+      }
+     },
+     "kira": {
+      "at": [
+       4.55,
+       4
+      ],
+      "pose": "crouch",
+      "arrows": {
+       "left_arm": [
+        0,
+        0.5,
+        0.35
+       ],
+       "right_arm": [
+        0,
+        0.2,
+        0.1
+       ]
+      }
+     },
+     "camera": {
+      "orbit": 75,
+      "distance": 3.1,
+      "up": 1.7
+     }
+    },
+    {
+     "t": 3.8,
+     "kira": {
+      "at": [
+       4.8,
+       4
+      ],
+      "pose": "stand",
+      "arrows": {
+       "left_leg": [
+        0,
+        0.35,
+        -0.92
+       ],
+       "right_leg": [
+        0,
+        -0.4,
+        -0.9
+       ],
+       "right_arm": [
+        -0.1,
+        1,
+        0.05
+       ],
+       "left_arm": [
+        0.1,
+        0.3,
+        0.1
+       ],
+       "torso": [
+        0,
+        0.3,
+        0.95
+       ]
+      }
+     },
+     "rook": {
+      "at": [
+       5.75,
+       4
+      ],
+      "arrows": {
+       "torso": [
+        0,
+        -0.35,
+        0.93
+       ],
+       "right_arm": [
+        0.8,
+        0.1,
+        0.2
+       ],
+       "left_arm": [
+        -0.8,
+        0.1,
+        0.1
+       ]
+      }
+     },
+     "camera": {
+      "orbit": 35,
+      "distance": 2.7,
+      "up": 0.9
+     }
+    },
+    {
+     "t": 5.2,
+     "kira": {
+      "at": [
+       4.85,
+       4
+      ],
+      "arrows": {
+       "left_leg": [
+        0,
+        0.02,
+        -1
+       ],
+       "right_leg": [
+        0,
+        0.9,
+        0.33
+       ],
+       "torso": [
+        0,
+        -0.5,
+        0.85
+       ],
+       "left_arm": [
+        -0.6,
+        0.1,
+        0.1
+       ],
+       "right_arm": [
+        0.6,
+        -0.2,
+        -0.1
+       ]
+      }
+     },
+     "rook": {
+      "at": [
+       5.95,
+       4
+      ],
+      "arrows": {
+       "left_leg": [
+        0,
+        0.2,
+        -0.97
+       ],
+       "right_leg": [
+        0,
+        -0.3,
+        -0.95
+       ],
+       "torso": [
+        0,
+        0.4,
+        0.9
+       ],
+       "right_arm": [
+        0.6,
+        0.6,
+        0.1
+       ],
+       "left_arm": [
+        -0.6,
+        0.6,
+        0.0
+       ]
+      }
+     },
+     "camera": {
+      "orbit": 30,
+      "distance": 3.1,
+      "up": 0.5
+     }
+    },
+    {
+     "t": 6.1,
+     "rook": {
+      "at": [
+       7.0,
+       4
+      ],
+      "pose": "lie_back",
+      "lift": 0.6,
+      "arrows": {
+       "left_arm": [
+        -0.6,
+        0.5,
+        0.3
+       ],
+       "right_arm": [
+        0.6,
+        0.5,
+        0.3
+       ]
+      }
+     },
+     "kira": {
+      "arrows": {
+       "left_arm": [
+        0.1,
+        0.6,
+        0.25
+       ],
+       "right_arm": [
+        -0.05,
+        0.45,
+        0.3
+       ],
+       "right_leg": null,
+       "left_leg": null,
+       "torso": null
+      }
+     },
+     "camera": {
+      "aim": [
+       5.9,
+       4
+      ],
+      "orbit": 35,
+      "distance": 3.8,
+      "up": 0.6
+     }
+    },
+    {
+     "t": 6.9,
+     "rook": {
+      "at": [
+       7.4,
+       4
+      ],
+      "lift": 0,
+      "arrows": {
+       "left_arm": null,
+       "right_arm": null
+      }
+     },
+     "camera": {
+      "orbit": 30,
+      "aim": [
+       6.3,
+       4
+      ],
+      "distance": 4.2,
+      "up": 1.2
+     }
+    }
+   ],
+   "end": {
+    "kira": {
+     "at": [
+      5.7,
+      4
+     ],
+     "facing": "east",
+     "arrows": {
+      "left_arm": [
+       -0.12,
+       0,
+       -0.95
+      ],
+      "right_arm": [
+       0.12,
+       0,
+       -0.95
+      ]
+     }
+    }
+   },
+   "camera_end": {
+    "orbit": 40,
+    "distance": 3.8,
+    "up": 2.3,
+    "aim_up": 0.8
+   }
+  }
+ ]
+}

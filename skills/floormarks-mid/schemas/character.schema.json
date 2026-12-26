@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "floormarks.character/1",
+  "title": "Floormarks character card, format 1 (input)",
+  "description": "One character, to use again in any scene. Pictures are named from this file.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "floormarks.character/1"
+    },
+    "name": {
+      "type": "string"
+    },
+    "look": {
+      "type": "string",
+      "description": "short fixed description; goes into every prompt"
+    },
+    "color": {
+      "type": "string",
+      "description": "colour of the figure in the plan pictures",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "height": {
+      "type": "number",
+      "description": "metres",
+      "minimum": 0.4,
+      "maximum": 3
+    },
+    "build": {
+      "type": "string",
+      "enum": [
+        "slim",
+        "average",
+        "broad"
+      ]
+    },
+    "pictures": {
+      "type": "array",
+      "description": "pictures of the character: files, named from this file, or web addresses. The first one matters most",
+      "items": {
+        "type": "string"
+      }
+    },
+    "keep": {
+      "type": "string",
+      "description": "what must look the same in every clip, such as: hood down, white mask over the whole face"
+    },
+    "voice": {
+      "type": "string",
+      "description": "how the character sounds, for video tools that make sound"
+    }
+  },
+  "required": [
+    "look"
+  ],
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false
+}

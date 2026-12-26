@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: An idea, or a vote for one
+    url: https://github.com/maheshyogarajan/floormarks/discussions/categories/ideas
+    about: Say what Floormarks should be able to do next, and vote for the ideas of others.

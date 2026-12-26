@@ -1,0 +1,26 @@
+name: Something is wrong
+description: A wrong picture, a wrong warning or an error.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: The scene file
+      description: The smallest one that shows the problem. Please leave out private names.
+      render: json
+  - type: textarea
+    id: output
+    attributes:
+      label: The command and what it printed
+      render: text
+  - type: input
+    id: system
+    attributes:
+      label: Computer and Python version
+      placeholder: "for example: Windows 11, Python 3.12"

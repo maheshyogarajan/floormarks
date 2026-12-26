@@ -1,0 +1,55 @@
+{
+  "_note": "Full version. Dan runs, trips and falls. He must lie the same way seen from the ground (clip 2) and from above (clip 3). The car is drawn with Sculta, which needs Node.js; without it the car is a box.",
+  "place": {"name": "Street", "look": "night, wet asphalt, one street lamp", "width": 13, "depth": 8},
+  "frame": "16:9",
+  "things": {
+    "kerb": {"at": [6.5, 6.1], "size": [13, 0.2], "height": 0.14, "color": "#9a9a9a"},
+    "lamp": {"at": [3, 6.6], "size": [0.18, 0.18], "height": 3.6, "color": "#d9c36a", "label": "street lamp"},
+    "car": {
+      "at": [8.4, 5], "size": [1.86, 4.2], "height": 1.45, "turn": 90, "color": "#c0392b",
+      "shape": [
+        "body = box(1.8, 4.2, 0.6, at=(0, 0, 0.6)) | bevel(\"all\", 0.12)",
+        "cabin = loft([(0.9, rect2d(1.6, 2.4)), (1.42, rect2d(1.3, 1.5))]) | move(0, -0.3, 0) | mat(\"glass\", color=(0.12, 0.16, 0.2))",
+        "roof = box(1.34, 1.54, 0.06, at=(0, -0.3, 1.42)) | bevel(\"all\", 0.02)",
+        "pillars = box(1.52, 0.1, 0.5, at=(0, -0.3, 1.17))",
+        "wheels = cyl(0.33, 0.22, axis=\"x\", at=[(-0.82, 1.3, 0.33), (0.82, 1.3, 0.33), (-0.82, -1.3, 0.33), (0.82, -1.3, 0.33)]) | mat(\"tyre\", color=(0.02, 0.02, 0.02))",
+        "front_lamps = box(0.35, 0.06, 0.14, at=[(-0.6, 2.1, 0.68), (0.6, 2.1, 0.68)]) | mat(\"lamp\", color=(1, 0.95, 0.7))",
+        "rear_lamps = box(0.35, 0.06, 0.14, at=[(-0.6, -2.1, 0.68), (0.6, -2.1, 0.68)]) | mat(\"rear\", color=(0.5, 0, 0))"
+      ]
+    }
+  },
+  "people": {
+    "dan": {"name": "Dan", "look": "grey hoodie, blue jeans", "color": "#4f6d8f", "height": 1.8},
+    "lena": {"name": "Lena", "look": "yellow raincoat", "color": "#e0a526", "height": 1.68}
+  },
+  "clips": [
+    {
+      "id": "1", "seconds": 4,
+      "camera": {"at": [5.6, -2.6], "up": 1.5, "aim": [5.6, 3.8], "aim_up": 0.95, "lens": 28},
+      "start": {
+        "dan": {"at": [2.4, 3.4], "facing": "east", "pose": "run"},
+        "lena": {"at": [12.5, 6.9], "facing": "west"}
+      },
+      "action": "Dan runs toward the parked car, trips, and falls flat on his front, with his head toward the car.",
+      "beats": [
+        {"t": 1.4, "dan": {"at": [4.7, 3.4]}},
+        {"t": 2, "dan": {"at": [5.4, 3.4], "arrows": {"torso": [0, 0.8, 0.6], "left_arm": [-0.3, 0.9, -0.1], "right_arm": [0.3, 0.9, -0.1]}}}
+      ],
+      "end": {"dan": {"at": [5.7, 3.4], "pose": "lie_front"}}
+    },
+    {
+      "id": "2", "seconds": 5,
+      "camera": {"at": [7.9, 2.4], "up": 0.5, "aim": [5.6, 3.7], "aim_up": 0.55, "lens": 26},
+      "action": "Dan lies still. Lena hurries round the back of the car and kneels down beside him.",
+      "beats": [{"t": 2.8, "lena": {"at": [6.3, 6.7], "facing": "west"}}, {"t": 4, "lena": {"at": [5.9, 4.7], "facing": "south"}}],
+      "end": {"lena": {"at": [5.9, 4.1], "facing": "south", "pose": "kneel", "look": "dan"}}
+    },
+    {
+      "id": "3", "seconds": 5,
+      "camera": {"at": [5.8, 1.5], "up": 3, "aim": [5.8, 3.7], "aim_up": 0.3, "lens": 28},
+      "action": "Lena puts a hand on his back. Dan rolls over and sits up. They look at each other.",
+      "beats": [{"t": 1.5, "lena": {"arrows": {"torso": [0, 0.5, 0.85], "right_arm": "dan"}}}],
+      "end": {"dan": {"pose": "sit_floor", "facing": 300, "look": "lena"}, "lena": {"arrows": {"torso": null}}}
+    }
+  ]
+}

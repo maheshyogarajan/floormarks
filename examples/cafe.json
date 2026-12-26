@@ -1,0 +1,34 @@
+{
+  "_note": "Three people, two seats and a counter. Clip 2 looks over Ben's shoulder.",
+  "place": {"name": "Cafe", "width": 6, "depth": 5, "walls": 2.6},
+  "frame": "16:9",
+  "things": {
+    "counter": {"at": [3, 3.4], "size": [3, 0.6], "height": 1.05, "color": "#8a6f5a"},
+    "chair": {"at": [1.2, 1.6], "size": [0.5, 0.55], "height": 0.9, "seat": 0.45, "turn": 90, "color": "#6b7a8f"},
+    "sofa": {"at": [4.8, 1.6], "size": [1.8, 0.9], "height": 0.85, "seat": 0.45, "turn": 270, "color": "#7a8f6b"}
+  },
+  "people": {
+    "ana": {"name": "Ana", "look": "green apron", "color": "#5b8e3e"},
+    "ben": {"name": "Ben", "look": "black hoodie", "color": "#5c6773"},
+    "cho": {"name": "Cho", "look": "yellow dress", "color": "#e09f3e"}
+  },
+  "clips": [
+    {
+      "id": "1", "seconds": 5,
+      "camera": {"at": [3, -2.5], "up": 1.5, "aim": [3, 2.4], "aim_up": 0.9, "lens": 28},
+      "start": {
+        "ana": {"at": [3, 4.1], "facing": "camera"},
+        "ben": {"at": [1.2, 1.6], "facing": "east", "pose": "sit", "look": "ana"},
+        "cho": {"at": [4.7, 1.6], "facing": "west", "pose": "sit"}
+      },
+      "action": "Cho looks round and points at Ana.",
+      "end": {"cho": {"look": "ana", "arrows": {"right_arm": "ana"}}}
+    },
+    {
+      "id": "2", "seconds": 4,
+      "camera": {"at": [0.2, -0.6], "up": 1.6, "aim": [3.6, 2.6], "aim_up": 0.9, "lens": 28},
+      "action": "Ana walks to the end of the counter.",
+      "end": {"ana": {"at": [4.9, 4.1], "facing": "cho"}}
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+ "format": "floormarks.character/1",
+ "name": "Rook",
+ "look": "tall man, long dark blue coat, smooth white mask, black gloves, short glowing blue baton in his right hand",
+ "height": 1.9,
+ "color": "#2f5fd0",
+ "pictures": [
+  "rook.jpg"
+ ],
+ "keep": "smooth white mask over the whole face, bald smooth head"
+}

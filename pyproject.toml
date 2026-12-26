@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "floormarks"
+version = "0.1.0"
+description = "Keeps people in the same place, direction and pose from one AI video clip to the next. Command and MCP server."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "maheshyogarajan"}]
+keywords = ["ai-video", "video-generation", "continuity", "character-consistency", "storyboard", "previs", "mcp", "mcp-server", "agent-skills", "claude-skills"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Video",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/maheshyogarajan/floormarks"
+Issues = "https://github.com/maheshyogarajan/floormarks/issues"
+Changes = "https://github.com/maheshyogarajan/floormarks/blob/main/CHANGELOG.md"
+
+[project.scripts]
+floormarks = "floormarks_full.scripts.floormarks:main"
+floormarks-mcp = "floormarks_full.scripts.floormarks_mcp:main"
+
+# The full version as one package. It keeps its folders, because the programs look for their files beside themselves.
+[tool.hatch.build.targets.wheel]
+only-include = ["skills/floormarks-full"]
+sources = {"skills/floormarks-full" = "floormarks_full"}

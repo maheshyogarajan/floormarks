@@ -1,0 +1,297 @@
+{
+ "floormarks": 1,
+ "place": {
+  "name": "City rooftop at night",
+  "look": "photorealistic live-action film, heavy rain at night, wet black roof with puddles, city lights far behind, cold blue light from the left, one red steel door in a concrete stair house on the right, a steel water tank at the back on the left",
+  "width": 10,
+  "depth": 6
+ },
+ "frame": "16:9",
+ "things": {
+  "stairhouse": {
+   "at": [
+    9.2,
+    3.0
+   ],
+   "size": [
+    1.6,
+    2.4
+   ],
+   "height": 2.7,
+   "color": "#59606b",
+   "label": "concrete stair house"
+  },
+  "door": {
+   "at": [
+    8.35,
+    3.0
+   ],
+   "size": [
+    0.1,
+    1.0
+   ],
+   "height": 2.1,
+   "color": "#d11f2a",
+   "label": "red steel door"
+  },
+  "tank": {
+   "at": [
+    2.2,
+    5.2
+   ],
+   "size": [
+    1.6,
+    1.4
+   ],
+   "height": 2.4,
+   "color": "#6d7f8a",
+   "label": "steel water tank"
+  }
+ },
+ "people": {
+  "kira": {
+   "name": "Kira",
+   "look": "woman of about 30, bright yellow rain jacket, black trousers, short silver hair",
+   "color": "#f2c230",
+   "height": 1.7
+  },
+  "rook": {
+   "name": "Rook",
+   "look": "tall man, long dark blue coat, smooth white mask, black gloves, short glowing blue baton in his right hand",
+   "color": "#2f5fd0",
+   "height": 1.9
+  }
+ },
+ "clips": [
+  {
+   "id": "1",
+   "seconds": 6,
+   "camera": {
+    "at": [
+     4.8,
+     -3.0
+    ],
+    "up": 1.7,
+    "aim": [
+     4.8,
+     2.6
+    ],
+    "aim_up": 0.95,
+    "lens": 30
+   },
+   "start": {
+    "kira": {
+     "at": [
+      2.0,
+      2.4
+     ],
+     "pose": "run",
+     "facing": "east"
+    },
+    "rook": {
+     "at": [
+      7.4,
+      2.6
+     ],
+     "facing": "west"
+    }
+   },
+   "action": "Wide shot from the side. Kira sprints through the rain toward the red door. Rook stands in her way and charges at her. They meet at full speed; he drops low and sweeps her legs away. She crashes flat on her back in a splash of water. He rises, stands at her feet and lifts the glowing baton high above his head.",
+   "beats": [
+    {
+     "t": 3,
+     "kira": {
+      "at": [
+       4.3,
+       2.4
+      ],
+      "pose": "run",
+      "facing": "east"
+     },
+     "rook": {
+      "at": [
+       5.5,
+       2.5
+      ],
+      "pose": "crouch",
+      "facing": "west"
+     }
+    }
+   ],
+   "end": {
+    "kira": {
+     "at": [
+      4.2,
+      2.4
+     ],
+     "pose": "lie_back",
+     "head_to": "west"
+    },
+    "rook": {
+     "at": [
+      5.6,
+      2.45
+     ],
+     "pose": "stand",
+     "facing": "west",
+     "arrows": {
+      "right_arm": [
+       0.1,
+       0.1,
+       0.95
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "2",
+   "seconds": 6,
+   "camera": {
+    "at": [
+     1.9,
+     1.3
+    ],
+    "up": 0.5,
+    "aim": [
+     5.2,
+     2.55
+    ],
+    "aim_up": 0.95,
+    "lens": 29
+   },
+   "action": "Shot from near the ground, behind Kira's head. She lies on her back on the wet roof. Rook stands at her feet with the baton raised. The baton comes down. Kira jerks her head aside and it smashes into the roof, blue sparks flying. She pulls in both knees and kicks him in the chest with both feet. Rook flies backward and slams down on his back in front of the red door. Kira springs up into a crouch.",
+   "beats": [
+    {
+     "t": 3,
+     "rook": {
+      "at": [
+       5.7,
+       2.5
+      ],
+      "pose": "bend",
+      "facing": "west"
+     }
+    }
+   ],
+   "end": {
+    "kira": {
+     "at": [
+      4.0,
+      2.4
+     ],
+     "pose": "crouch",
+     "facing": "east"
+    },
+    "rook": {
+     "at": [
+      7.0,
+      2.7
+     ],
+     "pose": "lie_back",
+     "head_to": "east"
+    }
+   }
+  },
+  {
+   "id": "3",
+   "seconds": 6,
+   "camera": {
+    "at": [
+     5.7,
+     -2.0
+    ],
+    "up": 0.5,
+    "aim": [
+     5.55,
+     2.6
+    ],
+    "aim_up": 1.05,
+    "lens": 27
+   },
+   "action": "Low shot from the side. Rook lies on his back at the red door, Kira crouches and watches him. Rook springs to his feet, runs at her and leaps with a flying kick. Kira runs straight at him, drops onto her hip and slides under him, leaning back, water spraying, as he sails over her. He lands and crouches with his back to her. She slides up to the red door, stands and grabs the handle.",
+   "beats": [
+    {
+     "t": 1.2,
+     "rook": {
+      "at": [
+       6.8,
+       2.7
+      ],
+      "pose": "run",
+      "facing": "west"
+     },
+     "kira": {
+      "at": [
+       4.3,
+       2.4
+      ],
+      "pose": "run",
+      "facing": "east"
+     }
+    },
+    {
+     "t": 2.8,
+     "rook": {
+      "at": [
+       5.4,
+       2.7
+      ],
+      "pose": "stand",
+      "facing": "west",
+      "lift": 1.15,
+      "arrows": {
+       "legs": [
+        0,
+        0.8,
+        -0.35
+       ]
+      }
+     },
+     "kira": {
+      "at": [
+       5.4,
+       2.4
+      ],
+      "pose": "sit_floor",
+      "facing": "east",
+      "arrows": {
+       "torso": [
+        0,
+        -0.55,
+        0.7
+       ]
+      }
+     }
+    }
+   ],
+   "end": {
+    "rook": {
+     "at": [
+      3.2,
+      2.7
+     ],
+     "pose": "crouch",
+     "facing": "west",
+     "lift": 0
+    },
+    "kira": {
+     "at": [
+      7.75,
+      2.75
+     ],
+     "pose": "stand",
+     "facing": 125,
+     "arrows": {
+      "right_arm": [
+       -0.2,
+       0.6,
+       -0.2
+      ],
+      "left_arm": "door"
+     }
+    }
+   }
+  }
+ ]
+}
