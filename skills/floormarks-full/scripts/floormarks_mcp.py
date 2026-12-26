@@ -36,7 +36,7 @@ def check_scene(a):
     scene = fm.load(a["scene_path"])[1]
     found = [{"level": level.lower(), "clip": str(clip), "text": text} for level, clip, text in scene.check()]
     return {"ok": not any(k["level"] == "jump" for k in found), "findings": found,
-            "clips": [{"clip": c.id, "starts_with": fm.glance(scene, c.cam_start, c.start), "ends_with": fm.glance(scene, c.cam_end, c.end)} for c in scene.clips]}
+            "clips": [{"clip": c.id, "starts_with": fm.glance(c.first, c.cam_start, c.start, fm.told(c)), "ends_with": fm.glance(c.last, c.cam_end, c.end, fm.told(c))} for c in scene.clips]}
 
 
 def make_pack(a):

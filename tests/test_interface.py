@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import ROOT, load, run, text
+from helpers import EXAMPLES, ROOT, load, run, text
 
 fm = load("floormarks-light")
 fio = fm.extra("floormarks_io")
@@ -58,12 +58,13 @@ class FormatTests(Folder):
     def test_scene_schema_knows_the_same_keys_as_the_program(self):
         rule, source = fio.schema("scene"), text("skills", "floormarks-light", "scripts", "floormarks.py")
         parts = rule["$defs"]
-        here = [rule, rule["properties"]["place"], parts["thing"], parts["state"], parts["clip"]]
+        here = [rule, rule["properties"]["place"], parts["thing"], parts["thing_state"], parts["state"], parts["clip"]]
         there = [set(re.findall(r'"(\w+)"', k)) for k in re.findall(r"known\(\w+, \{([^}]*)\}", source)]
         for part in here:
             self.assertIn(set(part["properties"]), there)
         for keys in there:
             self.assertIn(keys, [set(p["properties"]) for p in here] + [fm.CARD])
+        self.assertEqual(parts["thing"]["properties"]["form"]["enum"], list(fm.FORMS))
         self.assertEqual(set(parts["person"]["properties"]), fm.CARD | {"card"})
         self.assertEqual(set(fio.schema("character")["properties"]), fm.CARD | {"format"})
         shot = fm.CAMERA | {"shot", "on", "from", "over", "distance"}
@@ -74,8 +75,13 @@ class FormatTests(Folder):
         self.assertEqual(set(parts["state"]["properties"]["arrows"]["properties"]), set(fm.ARROWS))
 
     def test_examples_fit_the_scene_schema(self):
-        for name in os.listdir(os.path.join(ROOT, "examples")):
+        for name in EXAMPLES:
             self.assertEqual(fio.faults(json.loads(text("examples", name)), fio.schema("scene")), [], name)
+        cards = os.path.join(ROOT, "examples", "characters")
+        for name in [n for n in os.listdir(cards) if n.endswith(".json")]:
+            card = json.loads(text("examples", "characters", name))
+            self.assertEqual(fio.faults(card, fio.schema("character")), [], name)
+            self.assertEqual([k for k in card["pictures"] if not os.path.exists(os.path.join(cards, k))], [], name)
         self.assertEqual(fio.faults(fm.STARTER, fio.schema("scene")), [])
 
     def test_schema_finds_mistakes(self):

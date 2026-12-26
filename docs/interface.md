@@ -59,9 +59,10 @@ Each tool has an input and an output schema, and answers with structured content
 | text | `prompt`, or `prompt_short` if the space is small |
 | length and shape | `seconds`, `frame` |
 | reference pictures | `files.start` and `files.end`, plus your character pictures |
-| a reference video for a moving camera (full version) | `files.guide_video`: the empty set as the camera sees it. Make it with `pack --guide 24`, or `guide_fps` in `make_pack` |
+| a reference video for a moving camera (full version) | `files.guide_video`: the set as the camera sees it, with the things that move, without the people. Make it with `pack --guide 24`, or `guide_fps` in `make_pack` |
 | the camera as numbers | `camera.start`, `camera.end`, and `camera.path` when it is moved at beats or in a circle |
 | pictures of the characters | `people[].pictures` |
+| cars and other things that move or have changed | `things`: how each is at the start and at the end, and its `path`, four times a second |
 | depth, pose or mask pictures (full version) | `files.start_depth`, `files.start_pose`, `files.start_mask`, and the same for `end` |
 | a first frame | see `join.first_frame` |
 

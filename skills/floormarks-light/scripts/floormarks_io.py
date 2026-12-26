@@ -48,7 +48,8 @@ def faults(value, rule, root=None, where=""):
         return faults(value, root["$defs"][rule["$ref"].rsplit("/", 1)[1]], root, where)
     if "anyOf" in rule:
         tries = [faults(value, r, root, where) for r in rule["anyOf"]]
-        return [] if not all(tries) else ["%s does not fit any allowed form" % spot] if len(tries) > 2 else min(tries, key=len)
+        deep = [t for t in tries if t and not any(k.startswith(spot + " must be ") for k in t)]        # the right kind of value, with a mistake inside: that says more
+        return [] if not all(tries) else min(deep, key=len) if deep else ["%s does not fit any allowed form" % spot] if len(tries) > 2 else min(tries, key=len)
     kinds = rule.get("type", [])
     kinds = [kinds] if isinstance(kinds, str) else kinds
     if kinds and not any(is_kind(value, k) for k in kinds):
@@ -97,9 +98,18 @@ def word_for(angle):
     return min(fm.VIEW_ANGLES, key=lambda k: abs(fm.wrap(fm.VIEW_ANGLES[k] - angle)))
 
 
-def expected(scene, cam, states):
-    """What the picture must show. Whoever is out of the picture is left out."""
+def expected(scene, cam, states, things=()):
+    """What the picture must show. Whoever is out of the picture is left out, and so is a car that is."""
     rows = {}
+    for key in things:
+        t = scene.things.get(key)
+        mid = cam.frame(fm.middle_of(t)) if t else None
+        if fm.in_frame(mid):
+            floor = cam.frame(t["at"] + (t["base"],))
+            rows[key] = {"x": round(mid[0], 3), "feet": round(floor[1], 3) if floor else None}
+            if t["form"] == "car":
+                angle = fm.wrap(cam.view_angle(fm.middle_of(t), t["turn"]))
+                rows[key].update(facing=round(angle, 1), facing_word=word_for(angle))
     for who, st in states.items():
         sight = fm.look(scene, cam, who, st, states)
         spot = scene.middle(who, st)
@@ -132,9 +142,21 @@ def path_of(scene, c, cam):
     return [dict(t=round(c.seconds * n / count, 3), **cam(fm.blend(scene, c, c.seconds * n / count))) for n in range(count + 1)]
 
 
+def thing_record(scene, c, key):
+    """A car, or whatever moves or has changed: how it is at the start and at the end, and its way, four times a second."""
+    d, at = scene.props[key], lambda stage: fm.thing_state(stage.things[key]) if key in stage.things else None
+    full = lambda stage: dict(at(stage), color="#%02x%02x%02x" % stage.things[key]["color"]) if key in stage.things else None
+    out = {"id": key, "label": d["label"], "form": d["form"], "start": full(c.first), "end": full(c.last)}
+    if fm.goes(c, key):
+        count = max(1, int(math.ceil(c.seconds * 4)))
+        way = [(c.seconds * n / count, fm.scene_at(scene, c, c.seconds * n / count)) for n in range(count + 1)]
+        out["path"] = [dict(t=round(t, 3), **at(stage)) for t, stage in way if key in stage.things]
+    return out
+
+
 def clip_record(scene, i, folder):
     """The whole of clip.json. The pictures must be in the folder already."""
-    c, before, here = scene.clips[i], scene.clips[i - 1] if i else None, os.listdir(folder)
+    c, before, here, props = scene.clips[i], scene.clips[i - 1] if i else None, os.listdir(folder), fm.told(scene.clips[i])
     same = bool(before and before.cam_end.same_as(c.cam_start))
     cam = lambda k: {"at": [round(v, 3) for v in k.at], "up": round(k.up, 3), "aim": [round(v, 3) for v in k.aim], "lens": k.lens}
     return {"format": CLIP, "made_by": {"name": "floormarks", "version": fm.VERSION, "edition": edition()},
@@ -145,8 +167,9 @@ def clip_record(scene, i, folder):
             "join": {"previous": before.id if before else None, "same_camera": same, "meant_jump": c.jump or None,
                      "first_frame": "free" if not before or c.jump else "last_frame_of_previous" if same else "make_from_start_picture"},
             "people": [{"id": k, "name": p["name"], "look": p["look"], **character(p, folder), "color": "#%02x%02x%02x" % tuple(int(round(v)) for v in p["color"][:3])} for k, p in scene.people.items()],
+            **({"things": [thing_record(scene, c, k) for k in props]} if props else {}),
             "camera": dict({"start": cam(c.cam_start), "end": cam(c.cam_end)}, **({"path": path_of(scene, c, cam)} if fm.steered(c) else {})),
-            "expected": {"start": expected(scene, c.cam_start, c.start), "end": expected(scene, c.cam_end, c.end)}}
+            "expected": {"start": expected(c.first, c.cam_start, c.start, props), "end": expected(c.last, c.cam_end, c.end, props)}}
 
 
 def write_clip(scene, i, folder):
@@ -184,12 +207,15 @@ def pose_mark(seen, plan):
 def judge(clip, observed):
     """Compare what a finished clip shows with the plan: score, misses, and sentences for the next prompt."""
     names, marks, misses, fixes = {p["id"]: p["name"] for p in clip["people"]}, [], [], []
+    names.update({t["id"]: "the " + t["label"] for t in clip.get("things", [])})
     for moment, frame in (("start", "opening frame"), ("end", "final frame")):
         for who, seen in (observed.get(moment) or {}).items():
-            fm.need(who in names, "observed.%s: there is no person called %r in this scene" % (moment, who))
+            fm.need(who in names, "observed.%s: there is no person called %r in this scene, and nothing that moves" % (moment, who))
             plan = clip["expected"][moment].get(who)
             fm.need(plan, "observed.%s: the plan does not show %s in the %s, so there is nothing to compare" % (moment, names[who], frame))
-            name, lying = names[who], plan["pose"].startswith("lie_")
+            name, lying, body = names[who], plan.get("pose", "").startswith("lie_"), "pose" in plan
+            fm.need(body or "pose" not in seen, "observed.%s.%s: only people have a pose" % (moment, who))
+            fm.need("facing" in plan or "facing" not in seen, "observed.%s.%s: this has no front, so leave out facing" % (moment, who))
 
             def miss(what, text, fix):
                 misses.append({"who": who, "moment": moment, "what": what, "text": text})
@@ -204,14 +230,14 @@ def judge(clip, observed):
             if off:
                 now.append(slope(max(off), PLACE))
                 if max(off) > PLACE[0]:
-                    where = "%d%% across from the left%s" % (round(100 * plan["x"]), "" if plan["feet"] is None or "feet" not in seen else " and the floor under the hips is %d%% down from the top" % round(100 * plan["feet"]))
+                    where = "%d%% across from the left%s" % (round(100 * plan["x"]), "" if plan["feet"] is None or "feet" not in seen else " and the floor under %s is %d%% down from the top" % ("the hips" if body else "it", round(100 * plan["feet"])))
                     miss("place", "%s is %d%% of the picture away from the planned place in the %s" % (name, round(100 * max(off)), frame), "%s is %s." % (name, where))
             if "facing" in seen:
                 angle = fm.VIEW_ANGLES.get(seen["facing"], seen["facing"])
                 turn = abs(fm.wrap(angle - plan["facing"]))
                 now.append(slope(turn, FACING))
                 if turn > FACING[0]:
-                    part = "%s's head points" % name if lying else "%s faces" % name
+                    part = "%s's head points" % name if lying else "%s faces" % name if body else "the front of %s points" % name
                     miss("facing", "%s %s instead of %s in the %s" % (part, spoken(word_for(angle)), spoken(plan["facing_word"]), frame), "%s %s." % (part, spoken(plan["facing_word"])))
             if "pose" in seen:
                 now.append(pose_mark(seen["pose"], plan["pose"]))

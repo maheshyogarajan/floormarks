@@ -301,6 +301,10 @@
           },
           "additionalProperties": false,
           "description": "[right, forward, up] from the person's own side"
+        },
+        "now": {
+          "type": "string",
+          "description": "what is special about them from now on, such as: soaked, left sleeve torn. It goes into every prompt until it is changed"
         }
       },
       "patternProperties": {
@@ -329,8 +333,25 @@
           "description": "how far off the floor"
         },
         "turn": {
-          "type": "number",
-          "description": "which way its front faces"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "north",
+                "northeast",
+                "east",
+                "southeast",
+                "south",
+                "southwest",
+                "west",
+                "northwest"
+              ]
+            }
+          ],
+          "description": "which way its front faces: degrees or a compass word"
         },
         "label": {
           "type": "string"
@@ -347,6 +368,22 @@
             "string",
             "array"
           ]
+        },
+        "form": {
+          "type": "string",
+          "description": "what it looks like in the plan pictures. A car has pale lamps in front and red ones behind",
+          "enum": [
+            "box",
+            "car"
+          ]
+        },
+        "look": {
+          "type": "string",
+          "description": "what it really looks like, for the prompt: 1990s saloon, wet paint, chrome trim. The plan pictures stay plain"
+        },
+        "now": {
+          "type": "string",
+          "description": "what is special about it at the moment, such as: roof crushed. It stays until it is changed"
         }
       },
       "required": [
@@ -515,11 +552,14 @@
         },
         "start": {
           "type": "object",
-          "description": "needed in the first clip; later only for people who are new",
+          "description": "people and things by name. Needed in the first clip; later only for whoever is new",
           "additionalProperties": {
             "anyOf": [
               {
                 "$ref": "#/$defs/state"
+              },
+              {
+                "$ref": "#/$defs/thing_state"
               },
               {
                 "type": "null"
@@ -555,6 +595,9 @@
                   "$ref": "#/$defs/state"
                 },
                 {
+                  "$ref": "#/$defs/thing_state"
+                },
+                {
                   "type": "null"
                 }
               ]
@@ -563,11 +606,14 @@
         },
         "end": {
           "type": "object",
-          "description": "what has changed by the last frame",
+          "description": "what has changed by the last frame, for people and for things. null: gone",
           "additionalProperties": {
             "anyOf": [
               {
                 "$ref": "#/$defs/state"
+              },
+              {
+                "$ref": "#/$defs/thing_state"
               },
               {
                 "type": "null"
@@ -588,11 +634,14 @@
         },
         "seen": {
           "type": "object",
-          "description": "where people really were in the finished clip",
+          "description": "where people and things really were in the finished clip",
           "additionalProperties": {
             "anyOf": [
               {
                 "$ref": "#/$defs/state"
+              },
+              {
+                "$ref": "#/$defs/thing_state"
               },
               {
                 "type": "null"
@@ -695,6 +744,59 @@
           "description": "degrees the camera circles round what it aims at on the way there. Above 0: to its own right, below 0: to its own left",
           "minimum": -1440,
           "maximum": 1440
+        }
+      },
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false
+    },
+    "thing_state": {
+      "type": "object",
+      "description": "a thing at one moment: only what has changed. {} brings it in as it was described",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/xy"
+        },
+        "turn": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string",
+              "enum": [
+                "north",
+                "northeast",
+                "east",
+                "southeast",
+                "south",
+                "southwest",
+                "west",
+                "northwest"
+              ]
+            }
+          ],
+          "description": "which way its front faces: degrees or a compass word"
+        },
+        "base": {
+          "type": "number",
+          "description": "how far off the floor"
+        },
+        "size": {
+          "$ref": "#/$defs/xy"
+        },
+        "height": {
+          "type": "number"
+        },
+        "now": {
+          "type": "string",
+          "description": "what is special about it from now on"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "a new colour in the plan pictures, to mark the second at which something happens to it"
         }
       },
       "patternProperties": {

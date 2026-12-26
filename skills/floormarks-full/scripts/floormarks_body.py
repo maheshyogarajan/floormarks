@@ -7,6 +7,7 @@ The mannequin comes from assets/body_kit.glb. Any other solid (a car, stairs, a 
 "shape" in the scene file, in Sculta's short language. Sculta is a separate program with its own licence;
 it is only started when a scene has a shape that has not been built before.
 """
+import functools
 import hashlib
 import json
 import math
@@ -175,6 +176,91 @@ def box_mesh(t):
     return flat_normals(pts, [t_ for q in quads for t_ in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))])
 
 
+def hull(faces):
+    """A closed shape from its faces, each a flat ring of points. Every face is turned so that it looks outward."""
+    every = [p for f in faces for p in f]
+    mid, pts, tris = tuple(sum(p[k] for p in every) / len(every) for k in range(3)), [], []
+    for f in faces:
+        out, way = cross(add(f[1], f[0], -1), add(f[2], f[0], -1)), add(f[0], mid, -1)
+        n, f = len(pts), f if sum(a * b for a, b in zip(out, way)) >= 0 else f[::-1]
+        pts += f
+        tris += [(n, n + i, n + i + 1) for i in range(1, len(f) - 1)]
+    return flat_normals(pts, tris)
+
+
+def prism(outline, half):
+    """The side view of something, (y, z) for each corner, pulled out to both sides. half gives half the width at a corner."""
+    a, b = ([(k * half(y, z), y, z) for y, z in outline] for k in (-1, 1))
+    n = len(outline)
+    return hull([a, b] + [[a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]] for i in range(n)])
+
+
+def plate(ring, out=0.012):
+    """A thin panel, such as a window or a lamp, laid on something that is already there."""
+    n = unit(cross(add(ring[1], ring[0], -1), add(ring[2], ring[0], -1)))
+    return hull([ring, [add(p, n, out) for p in ring]] + [[ring[i], ring[(i + 1) % len(ring)], add(ring[(i + 1) % len(ring)], n, out), add(ring[i], n, out)] for i in range(len(ring))])
+
+
+# The side view of each kind of car, as shares of its length and height: the body, the cabin above it, and its windows from front to back.
+CARS = {
+    "saloon": ([(-0.49, 0.17), (0.485, 0.17), (0.5, 0.25), (0.5, 0.4), (0.47, 0.5), (0.33, 0.585), (0.185, 0.63), (-0.3, 0.665), (-0.46, 0.655), (-0.495, 0.6), (-0.5, 0.3)],
+               [(0.185, 0.62), (-0.02, 0.955), (-0.1, 0.995), (-0.22, 0.99), (-0.385, 0.65)], ((0.135, -0.085, 0.0, -0.085), (-0.105, -0.3, -0.105, -0.215))),
+    "suv": ([(-0.49, 0.19), (0.485, 0.19), (0.5, 0.27), (0.5, 0.45), (0.475, 0.53), (0.33, 0.575), (0.17, 0.6), (-0.4, 0.625), (-0.49, 0.6), (-0.5, 0.3)],
+            [(0.17, 0.59), (0.0, 0.95), (-0.08, 0.995), (-0.4, 0.985), (-0.485, 0.61)], ((0.125, -0.08, 0.02, -0.08), (-0.1, -0.27, -0.1, -0.27), (-0.29, -0.44, -0.29, -0.405))),
+    "van": ([(-0.495, 0.12), (0.485, 0.12), (0.5, 0.2), (0.5, 0.32), (0.47, 0.41), (0.34, 0.47), (-0.5, 0.47)],
+            [(0.34, 0.465), (0.19, 0.95), (0.13, 1.0), (-0.48, 1.0), (-0.5, 0.96), (-0.5, 0.465)], ((0.275, 0.05, 0.17, 0.05),)),
+}
+
+
+def car_parts(t):
+    """A plain car in its own axes, with the front along y. A video model copies the shape it is shown, so it has the lines of a real one.
+    Pale lamps are in front and red ones behind."""
+    (w, d), h, colour = t["size"], t["height"], t["color"]
+    kind, belt, _, _ = fm.car_kind(t)
+    low, high, panes = CARS[kind]
+    side = lambda pts: [(y * d, z * h) for y, z in pts]
+    lean = 0.1 if kind == "van" else 0.2
+    half = lambda y, z: w / 2 * (1 - 0.05 * z / h)       # one flat panel on each side
+    cabin = lambda y, z: w / 2 * (0.93 - lean * max(0.0, z / h - belt) / (1 - belt))
+    dark, seam = (32, 35, 40), tuple(int(c * 0.55) for c in colour)
+    out = [("body", prism(side(low), half), colour), ("cabin", prism(side(high), cabin), colour)]
+    zb, zt = (belt + 0.035) * h, (0.93 if kind != "van" else 0.88) * h
+    on = lambda k, y, z: (k * (cabin(y, z) + 0.002), y, z)
+    for k, name in ((-1, "left"), (1, "right")):
+        for i, (f0, b0, f1, b1) in enumerate(panes):
+            ring = [on(k, f0 * d, zb), on(k, b0 * d, zb), on(k, b1 * d, zt), on(k, f1 * d, zt)]
+            out.append(("window_%s_%d" % (name, i), plate(ring if k < 0 else ring[::-1]), fm.GLASS))
+        for y in (0.13, -0.095, -0.3) if kind != "van" else (0.28, 0.03):
+            ring = [(k * (half(y * d, z * h) + 0.001), (y + e) * d, z * h) for e, z in ((0.0015, 0.24), (-0.0015, 0.24), (-0.0015, belt - 0.02), (0.0015, belt - 0.02))]
+            out.append(("seam_%s_%g" % (name, y), plate(ring if k < 0 else ring[::-1], 0.004), seam))
+        r = (0.225 if kind != "van" else 0.145) * h
+        for y, end in ((0.31 * d, "front"), (-0.29 * d, "back")):
+            for part, size_, x0, x1, tint in (("arch", r * 1.16, 0.4 * w, 0.4995 * w, dark), ("wheel", r, 0.38 * w, 0.505 * w, (22, 24, 28)), ("rim", r * 0.62, 0.4 * w, 0.51 * w, (165, 170, 178)), ("hub", r * 0.2, 0.4 * w, 0.514 * w, (90, 94, 100))):
+                turn = [(math.cos(i * math.pi / 10), math.sin(i * math.pi / 10)) for i in range(20)]
+                a, b = ([(k * x, y + p * size_, max(0.0, r + q * size_)) for p, q in turn] for x in (x0, x1))
+                out.append(("%s_%s_%s" % (part, end, name), hull([a, b] + [[a[i], a[(i + 1) % 20], b[(i + 1) % 20], b[i]] for i in range(20)]), tint))
+        x0, x1 = k * 0.225 * w, k * 0.42 * w
+        for y, z0, z1, end in ((0.5, 0.42, 0.49, "front"), (-0.5, 0.45, 0.56, "back")) if kind != "van" else ((0.5, 0.27, 0.34, "front"), (-0.5, 0.3, 0.42, "back")):
+            ring = [(x0, y * d * 1.001, z0 * h), (x1, y * d * 0.997, z0 * h), (x1, y * d * (0.975 if y > 0 else 0.99), z1 * h), (x0, y * d * (0.985 if y > 0 else 0.995), z1 * h)]
+            out.append(("lamp_%s_%s" % (end, name), plate(ring if (y > 0) != (k > 0) else ring[::-1], 0.03), fm.LAMPS[1 if y > 0 else -1]))
+        if kind != "van" or k:
+            y, z = (panes[0][0] - 0.01) * d, zb + 0.03 * h
+            out.append(("mirror_" + name, prism([(y - 0.05, z), (y + 0.06, z), (y + 0.06, z + 0.13), (y - 0.05, z + 0.15)], lambda y_, z_: 0.09), colour))
+            name_, (p, n, tr, col) = out[-1][0], out[-1][1] + (None,)
+            out[-1] = (name_, ([(q[0] + k * (cabin(y, z) + 0.13), q[1], q[2]) for q in p], n, tr), colour)
+    (y0, z0), (y1, z1) = side(high)[0], side(high)[1]
+    f = lambda y, z, m: (m * cabin(y, z) * 0.93, y, z)
+    mix = lambda p, q, k: (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+    a, b = mix((y0, z0), (y1, z1), 0.07), mix((y0, z0), (y1, z1), 0.95)
+    out.append(("windscreen", plate([f(*a, -1), f(*a, 1), f(*b, 1), f(*b, -1)][::-1]), fm.GLASS))
+    a, b = mix(side(high)[-1], side(high)[-2], 0.12), mix(side(high)[-1], side(high)[-2], 0.9)
+    out.append(("back_window", plate([f(*a, -1), f(*a, 1), f(*b, 1), f(*b, -1)] if kind != "van" else [(-0.4 * w, -0.5 * d, 0.55 * h), (0.4 * w, -0.5 * d, 0.55 * h), (0.38 * w, -0.5 * d, 0.88 * h), (-0.38 * w, -0.5 * d, 0.88 * h)]), fm.GLASS))
+    zg = (0.3, 0.4) if kind != "van" else (0.2, 0.27)
+    out.append(("grille", plate([(-0.3 * w, 0.5 * d, zg[0] * h), (0.3 * w, 0.5 * d, zg[0] * h), (0.3 * w, 0.5 * d, zg[1] * h), (-0.3 * w, 0.5 * d, zg[1] * h)][::-1], 0.015), dark))
+    out.append(("number_plate", plate([(-0.26, -0.5 * d, 0.33 * h), (0.26, -0.5 * d, 0.33 * h), (0.26, -0.5 * d, 0.33 * h + 0.11), (-0.26, -0.5 * d, 0.33 * h + 0.11)], 0.012), (225, 226, 220)))
+    return out
+
+
 def sculta_command():
     """How to start Sculta on this computer, or None."""
     if os.environ.get("FLOORMARKS_SCULTA"):
@@ -219,26 +305,36 @@ def shape_parts(key, t, folder, say, fetch):
         except (OSError, subprocess.TimeoutExpired) as e:
             raise fm.Problem("Sculta could not build the %s: %s" % (t["label"], e))
         fm.need(done.returncode == 0 and os.path.isfile(stem + ".glb"), "Sculta could not build the %s. It said: %s" % (t["label"], (done.stderr + done.stdout).strip()[-500:]))
-    return read_glb(stem + ".glb")
+    return kept_glb(stem + ".glb")
+
+
+@functools.lru_cache(maxsize=64)
+def kept_glb(path):
+    return read_glb(path)
 
 
 def prepare(scene, a):
     """Build the special shapes before any clip is drawn."""
-    if a.motion is not None:
-        fm.number(a.motion, "--motion", 1, 60)
+    for name in ("guide", "motion"):
+        if getattr(a, name) is not None:
+            fm.number(getattr(a, name), "--" + name, 1, 60)
     thing_meshes(scene, os.path.join(a.out, "shapes"), print, a.shapes)
 
 
 def thing_meshes(scene, folder, say=lambda text: None, fetch=False):
-    """Every fixed thing as solid parts, worked out once per scene."""
+    """Every thing as solid parts, worked out once for the moment this scene stands for."""
     if getattr(scene, "solids", None) is None:
         scene.solids = []
         for key, t in scene.things.items():
             parts = shape_parts(key, t, folder, say, fetch) if t["shape"] else None
+            s, c = fm.heading(t["turn"])
+            if not parts and t["form"] == "car":
+                for name, mesh, colour in car_parts(t):
+                    scene.solids.append((key + "." + name,) + placed(mesh + (colour,), t["at"] + (t["base"],), (c, -s, 0.0), (s, c, 0.0), (0.0, 0.0, 1.0), 1, 1, 1))
+                continue
             if not parts:
                 scene.solids += [(key if i == 0 else key + ".back",) + box_mesh(b) + (t["color"],) for i, b in enumerate(fm.pieces(t))]
                 continue
-            s, c = fm.heading(t["turn"])
             every = [p for part in parts.values() for p in part[0]]
             real = [max(p[k] for p in every) - min(p[k] for p in every) for k in range(3)]
             said = [t["size"][0], t["size"][1], t["height"]]
@@ -534,9 +630,9 @@ def between(a, b, k):
 def moment(scene, c, t):
     """Everyone's state at a time inside the clip, as a crowd for render()."""
     i = max(k for k in range(len(c.keys) - 1) if c.keys[k][0] <= t)
-    (t0, a), (t1, b) = c.keys[i], c.keys[i + 1]
+    (t0, a), (t1, b), (_, was), (_, then) = c.keys[i], c.keys[i + 1], c.stages[i], c.stages[i + 1]
     k = min(1.0, max(0.0, (t - t0) / (t1 - t0)))
-    out = {}
+    out, here = {}, fm.scene_at(scene, c, t)
     for who in list(a) + [w for w in b if w not in a]:
         if who not in a or who not in b:
             if (who in a) == (k < 0.5):
@@ -545,10 +641,18 @@ def moment(scene, c, t):
         x, y, e = a[who], b[who], fm.ease(k)
         far, h = math.dist(x["at"], y["at"]), scene.people[who]["height"]
         st = dict(y if k > 0.5 else x, at=tuple(p + (q - p) * e for p, q in zip(x["at"], y["at"])), facing=(x["facing"] + fm.wrap(y["facing"] - x["facing"]) * e) % 360)
-        if fm.same_states({0: x}, {0: y}) and not x["targets"]:
+        carrier = here.things.get(x["on"]) if x["on"] and x["on"] == y["on"] and was.things.get(x["on"]) != then.things.get(x["on"]) else None
+        if carrier:         # on something that moves: the way over it counts, not the way over the ground
+            m, n = was.things[x["on"]], then.things[x["on"]]
+            (u, v, _), (u1, v1, _), (s, co) = fm.own_axes(m, x["at"]), fm.own_axes(n, y["at"]), fm.heading(carrier["turn"])
+            far, u, v = math.dist((u, v), (u1, v1)), u + (u1 - u) * e, v + (v1 - v) * e
+            off = x["facing"] - m["turn"]
+            st["at"] = (carrier["at"][0] + u * co + v * s, carrier["at"][1] - u * s + v * co)
+            st["facing"] = (carrier["turn"] + off + fm.wrap(y["facing"] - n["turn"] - off) * e) % 360
+        elif fm.same_states({0: x}, {0: y}) and not x["targets"]:
             out[who] = (x, None, 0.0)
             continue
-        (p, up0), (q, up1) = solved(scene, who, x), solved(scene, who, y)
+        (p, up0), (q, up1) = solved(was, who, x), solved(then, who, y)
         arrows = {n: between(p[n], q[n], e) for n in p}
         if far > 0.5 and x["pose"] in fm.UPRIGHT and y["pose"] in fm.UPRIGHT:
             speed = far / (t1 - t0)
@@ -564,7 +668,7 @@ def moment(scene, c, t):
                 arrows[n + "_leg"] = between(arrows[n + "_leg"], (0.0, math.sin(leg) * long, -math.cos(leg) * long), strength)
                 if not isinstance(y["arrows"].get(n + "_arm"), (list, str)) and not isinstance(x["arrows"].get(n + "_arm"), (list, str)):
                     arrows[n + "_arm"] = between(arrows[n + "_arm"], (side_, math.sin(arm) * 0.95, -math.cos(arm) * 0.95), strength)
-            if not y.get("keep_facing"):        # people walk forwards: turn into the walk, then out of it
+            if not y.get("keep_facing") and not carrier:        # people walk forwards: turn into the walk, then out of it
                 way, rim = fm.bearing(x["at"], y["at"]), 0.18
                 if k < rim:
                     st["facing"] = (x["facing"] + fm.wrap(way - x["facing"]) * k / rim) % 360
@@ -605,14 +709,14 @@ def still(scene, cam, states, stem, a):
 
 
 def extras(scene, c, folder, a):
-    moving = fm.travels(c) or any(not fm.same_states(p[1], q[1]) for p, q in zip(c.keys, c.keys[1:]))
+    moving = fm.travels(c) or fm.rolls(c) or any(not fm.same_states(p[1], q[1]) for p, q in zip(c.keys, c.keys[1:]))
     if not moving:
         return
     shapes, count = os.path.join(a.out, "shapes"), 6
     tiles = []
     for i in range(count):
         t = c.seconds * i / (count - 1)
-        cv = render(scene, small(camera_at(scene, c, t), 480), moment(scene, c, t), shapes)[1]
+        cv = render(fm.scene_at(scene, c, t), small(camera_at(scene, c, t), 480), moment(scene, c, t), shapes)[1]
         cv.text(10, 16, "%.1f s" % t, 13, (30, 36, 46), halo=(255, 255, 255))
         tiles.append(cv)
     w, h, gap = tiles[0].w, tiles[0].h, 6
@@ -625,7 +729,7 @@ def extras(scene, c, folder, a):
             o = ((y + r) * sheet.w + x) * 3
             sheet.b[o:o + w * 3] = cv.b[r * w * 3:(r + 1) * w * 3]
     sheet.save(os.path.join(folder, "motion.png"))
-    for name, fps in (("guide", a.guide if fm.travels(c) else None), ("motion", a.motion)):
+    for name, fps in (("guide", a.guide if fm.travels(c) or fm.rolls(c) else None), ("motion", a.motion)):
         if not fps:
             continue
         frames = os.path.join(folder, name)
@@ -633,7 +737,7 @@ def extras(scene, c, folder, a):
         total = max(2, int(round(c.seconds * fps)))
         for i in range(total):
             t = c.seconds * i / (total - 1)
-            render(scene, small(camera_at(scene, c, t), 832), moment(scene, c, t) if name == "motion" else {}, shapes)[1].save(os.path.join(frames, "frame_%04d.png" % i))
+            render(fm.scene_at(scene, c, t), small(camera_at(scene, c, t), 832), moment(scene, c, t) if name == "motion" else {}, shapes)[1].save(os.path.join(frames, "frame_%04d.png" % i))
         tool = shutil.which("ffmpeg")
         if tool:
             done = subprocess.run([tool, "-v", "error", "-y", "-framerate", "%g" % fps, "-i", "frame_%04d.png", "-pix_fmt", "yuv420p", os.path.join("..", name + ".mp4")],

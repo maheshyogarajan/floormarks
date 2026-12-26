@@ -1,6 +1,6 @@
 ---
 name: floormarks-full
-description: Keeps people in the same place, direction and pose from one AI-generated video clip to the next, with full 3D bodies seen from each shot's own camera. Writes plan pictures, depth, pose and mask images, a movement strip or guide video, prompt text and numbers for every clip. Use when a video is made of several generated clips and people fall, lie, sit, walk or run across a cut, when someone who has fallen must stay down the right way round from a new angle, or when a video tool takes depth, pose or guide-video control. For places and directions only use floormarks-light; for simple limb arrows use floormarks-mid.
+description: Keeps people in the same place, direction and pose from one AI-generated video clip to the next, with full 3D bodies, cars and moving things seen from each shot's own camera. Writes plan pictures, depth, pose and mask images, a movement strip or guide video, prompt text and numbers for every clip. Use when a video is made of several generated clips and people fall, lie, sit, walk or run across a cut, when a cut comes in the middle of a stunt or a car chase, when someone who has fallen must stay down the right way round from a new angle, or when a video tool takes depth, pose or guide-video control. For places and directions only use floormarks-light; for simple limb arrows use floormarks-mid.
 license: MIT. The full terms are in LICENSE.
 compatibility: Python 3.8 or newer. Nothing to install. ffmpeg is needed only for join and for motion.mp4. Node.js is needed only for special shapes, which run Sculta through npx when you say so.
 ---
@@ -15,7 +15,7 @@ If places and directions are enough, floormarks-light is quicker. The scene file
 
 `FM` below means `python3 <folder of this skill>/scripts/floormarks.py` (on Windows `python` or `py` instead of `python3`).
 
-1. **Write the scene file.** `FM new scene.json` makes a working example. Read [references/scene-file.md](references/scene-file.md), then replace the example with the user's story: the place, the few fixed things that show where people are, the people, and the clips in order. Use `beats` for the stages of a movement, and `arrows` for a limb that matters.
+1. **Write the scene file.** `FM new scene.json` makes a working example. Read [references/scene-file.md](references/scene-file.md), then replace the example with the user's story: the place, the few fixed things that show where people are, the people, and the clips in order. Use `beats` for the stages of a movement, and `arrows` for a limb that matters. Cars and other things can move, fall or change too: name them in `start`, `beats` and `end`, like people. Give people, and things close to the camera, a `look`.
 2. **Check it.** `FM check scene.json` first says who is where in the picture at the start and end of each clip. Compare that with the story. Then it lists:
    - `JUMP`: someone moves, turns, changes pose, swings a limb, appears or vanishes between two clips. Fix the scene file. If the change is meant, add `"jump": "the reason"` to the later clip.
    - `LOOK`: advice, such as somebody hidden behind a table, or the camera crossing to the other side of two people. Fix it, or tell the user why it is fine.
@@ -49,7 +49,7 @@ The same steps are there as MCP tools, if the Floormarks server is connected: `s
 | `start_pose.png`, `end_pose.png` | the coloured 18-point figure that OpenPose-style pose control expects. Points that are hidden are left out |
 | `start_mask.png`, `end_mask.png` | one flat colour for each person, black everywhere else. Somebody whose `color` is nearly black is dark grey here |
 | `motion.png` | six moments of the movement on one sheet, if anything moves |
-| `guide/`, `guide.mp4` | with `--guide 24`: the empty set as the moving camera sees it, at 24 frames a second. The video needs ffmpeg |
+| `guide/`, `guide.mp4` | with `--guide 24`: the set as the moving camera sees it, with the cars and other things that move, but without the people, at 24 frames a second. The video needs ffmpeg |
 | `motion/`, `motion.mp4` | with `--motion 24`: the same with the people drawn in every moment |
 | `start.glb`, `end.glb` | with `--glb`: the 3D scene for other 3D programs |
 | `prompt.txt`, `prompt_short.txt` | the first frame, the action and the last frame in words, always from the camera's side |
@@ -67,13 +67,19 @@ The same steps are there as MCP tools, if the Floormarks server is connected: `s
 | reference pictures | `start.png`, `motion.png` and the character pictures, with `prompt.txt` |
 | text only | `prompt.txt`, or `prompt_short.txt` |
 
+If you also attach the real last frame of the clip before, for the look of the place and the clothes, put it before the plan pictures. When it comes last, some video models end the clip on it.
+
 `start.png` and `end.png` are diagrams. Never use one as the first frame itself: the clip would look like a diagram.
 
-## A moving camera
+## A moving camera, cars and stunts
 
 Put a `camera` into the `beats`, or use `camera_end`: `orbit` circles the action, `distance` comes closer, `shot` goes to a shot by its name. See [references/scene-file.md](references/scene-file.md). Then `FM pack scene.json --out out --guide 24`.
 
-Plan where people begin and end, and let the video model do the movement in between. We tried it four ways with one fight, and this gave the most natural film.
+Plan where people begin and end, and let the video model do the movement in between. We tried it four ways with one fight, and this gave the most natural film. Cars and falling things are different: they are in the guide video at every moment, because a video model follows them closely.
+
+- **Cut in the middle of the action.** End a clip with somebody in the air (`lift`) or a car half-way through a spin. The next clip starts there, from its new camera.
+- **Fire, smoke and water are only told.** `"beats": [{"t": 3.2, "windows": {"now": "blown out: a gigantic fireball rolls out of them"}}]`. We first drew an orange ball, and the film showed a glowing ball.
+- **Put the camera close.** `check` says how far away everybody is. With `lens` 24, somebody 5 m away fills two fifths of the picture's height, and somebody 12 m away only a sixth.
 
 ## Movement
 
@@ -94,5 +100,6 @@ Things are drawn as boxes. Where the shape matters (stairs, a car, a sofa with a
 
 - Keep the camera on one side of two people who face each other. If it must cross, let viewers see it move.
 - Use the same `look` words for a person in the whole video. Name what must not change between clips, such as a hood that stays down or a mask that covers the whole face: the plan figures wear none of it.
+- Ask for the natural sounds of the scene and no music, or every clip brings a tune of its own. Add the music when you edit.
 - Give each person a different `color`. The wording and the mask use it to say which figure is whom.
 - One action for each clip. For more, use `beats` or a second clip.

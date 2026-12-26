@@ -264,7 +264,7 @@
     },
     "expected": {
       "type": "object",
-      "description": "what the first and the last frame must show, for each person id",
+      "description": "what the first and the last frame must show, for each person and each moving thing, by id",
       "properties": {
         "start": {
           "type": "object",
@@ -284,6 +284,85 @@
         "end"
       ],
       "additionalProperties": false
+    },
+    "things": {
+      "type": "array",
+      "description": "only there if something moves, changes, comes or goes, or if there is a car: each such thing at the start and at the end, and its way, four times a second",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string",
+            "enum": [
+              "box",
+              "car"
+            ]
+          },
+          "start": {
+            "$ref": "#/$defs/thing_state"
+          },
+          "end": {
+            "$ref": "#/$defs/thing_state"
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "where it is at one second",
+              "properties": {
+                "t": {
+                  "type": "number",
+                  "description": "seconds from the start of the clip"
+                },
+                "at": {
+                  "$ref": "#/$defs/xy"
+                },
+                "turn": {
+                  "type": "number",
+                  "description": "which way its front faces on the map, in degrees"
+                },
+                "base": {
+                  "type": "number",
+                  "description": "how far off the floor, in metres"
+                },
+                "size": {
+                  "$ref": "#/$defs/xy"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "now": {
+                  "type": "string",
+                  "description": "what is special about it"
+                }
+              },
+              "required": [
+                "t",
+                "at",
+                "turn",
+                "base",
+                "size",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "form",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -405,12 +484,50 @@
       },
       "required": [
         "x",
-        "feet",
-        "head",
-        "facing",
-        "facing_word",
-        "pose",
-        "visible"
+        "feet"
+      ],
+      "additionalProperties": false,
+      "description": "a person, or a car or another thing that moves. A thing has no pose, and only a car has a facing: where its front points"
+    },
+    "thing_state": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "null: not there",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/xy"
+        },
+        "turn": {
+          "type": "number",
+          "description": "which way its front faces on the map, in degrees"
+        },
+        "base": {
+          "type": "number",
+          "description": "how far off the floor, in metres"
+        },
+        "size": {
+          "$ref": "#/$defs/xy"
+        },
+        "height": {
+          "type": "number"
+        },
+        "now": {
+          "type": "string",
+          "description": "what is special about it"
+        },
+        "color": {
+          "type": "string",
+          "description": "colour in the plan pictures"
+        }
+      },
+      "required": [
+        "at",
+        "turn",
+        "base",
+        "size",
+        "height"
       ],
       "additionalProperties": false
     }

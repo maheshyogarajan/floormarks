@@ -34,6 +34,16 @@ class MovingCamera(unittest.TestCase):
             self.assertAlmostEqual(math.dist(cam.at, (3, 3)), 5, 3)       # a circle, not a short cut
         self.assertIn("circles 90 degrees round the action, travelling to its own right", fm.prompt(s, 0))
 
+    def test_a_camera_that_goes_along_says_which_way(self):
+        def move(at, aim, more):
+            c = {"id": "1", "seconds": 4, "camera": {"at": at, "aim": aim, "aim_up": 1.2, "up": 1.2}, "start": {"ann": {"at": [5, 6], "facing": "south"}},
+                 "beats": [{"t": 2, "camera": more}], "end": {}}
+            return fm.prompt(fm.Scene({"place": {"width": 12, "depth": 12}, "people": {"ann": {"name": "Ann"}}, "clips": [c]}), 0)
+        self.assertIn("From 0 to 2 seconds the camera travels 4.0 m backward and 0.5 m to its own right.", move([5, 2], [5, 6], {"at": [5.5, -2], "aim": [5.5, 2]}))
+        self.assertIn("From 0 to 2 seconds the camera travels 2.0 m backward and lets the distance to what it films grow from 4.0 to 5.0 m.", move([5, 2], [5, 6], {"at": [5, 0], "aim": [5, 5]}))
+        self.assertIn("From 0 to 2 seconds the camera travels 3.0 m forward.", move([5, 2], [5, 6], {"at": [5, 5], "aim": [5, 9]}))
+        self.assertIn("From 0 to 2 seconds the camera moves closer, from 4.0 to 2.0 m.", move([5, 2], [5, 6], {"at": [5, 4]}))
+
     def test_a_full_circle_is_a_move(self):
         s = fm.Scene(scene(move={"orbit": 360}))
         self.assertTrue(s.clips[0].cam_start.same_as(s.clips[0].cam_end))
@@ -164,7 +174,7 @@ class Cards(unittest.TestCase):
         self.assertEqual(fio.faults(record, fio.schema("clip")), [])
 
     def test_guide_and_exact(self):
-        """The guide video shows the empty set, and then the text leaves the movement open. With --motion the people are drawn and every beat is told."""
+        """The guide video shows the empty set, and then the text leaves the movement open. With --motion the people are drawn and every beat is told in full."""
         with open(self.path, encoding="utf-8") as f:
             data = json.load(f)
         data["clips"][0].update(seconds=1, beats=[{"t": 0.5, "ann": {"pose": "crouch"}}])
@@ -180,7 +190,8 @@ class Cards(unittest.TestCase):
             with open(os.path.join(folder, name, "frame_0002.png"), "rb") as f:
                 shots[name] = f.read()
             words = text(os.path.join(folder, "prompt.txt"))
-            self.assertEqual("At 0.5 seconds:" in words, name == "motion")
+            self.assertIn("At 0.5 seconds:", words)
+            self.assertEqual("- Ann by then: crouching, " in words, name == "guide")       # the place and one word, and the rest is the model's
             self.assertEqual("the movement of the people is yours" in words, name == "guide")
             self.assertEqual("it is the empty set" in words, name == "guide")
             self.assertEqual((name + "_video") in fio.read_clip(out, "1")["files"], shutil.which("ffmpeg") is not None)

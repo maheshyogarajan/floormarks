@@ -22,6 +22,7 @@ when they sit beside this file, add 3D arrows and full bodies.
 import argparse
 import colorsys
 import concurrent.futures
+import copy
 import functools
 import json
 import math
@@ -134,6 +135,14 @@ def rgb(text, where="color"):
 def words_of(raw, key, default=""):
     """A text from the scene file. null counts as left out."""
     return default if raw.get(key) is None else str(raw[key]).strip()
+
+
+def way_of(value, where):
+    """A direction on the map: degrees, or a compass word."""
+    if isinstance(value, str):
+        need(value in COMPASS, "%s must be degrees or a compass word such as east, not %r" % (where, value))
+        return float(COMPASS[value])
+    return number(value, where)
 
 
 def shade(colour, k):
@@ -249,6 +258,10 @@ CAMERA = {"at", "up", "aim", "aim_up", "lens"}
 SHOTS = {"close": (None, None, 50), "medium": (None, None, 40), "full": (1.25, None, 35), "wide": (1.9, None, 28), "low": (1.3, 0.3, 28), "high": (1.5, 1.3, 28), "over": (None, None, 35)}
 
 
+# What a thing can be without a shape of its own: the size and the height it has if none are given.
+FORMS = {"box": ([0.6, 0.6], 1.0), "car": ([1.8, 4.4], 1.45)}
+
+
 class Clip:
     pass
 
@@ -278,7 +291,7 @@ class Scene:
         need(0.2 <= a / b <= 5, "frame is too narrow or too wide")
         long = 1280
         self.size = (long, int(round(long * b / a / 2)) * 2) if a >= b else (int(round(long * a / b / 2)) * 2, long)
-        self.things = {k: self._thing(k, v) for k, v in self._table(data, "things")}
+        self.props = self.things = {k: self._thing(k, v) for k, v in self._table(data, "things")}      # props stays as it is; things is how they are at one moment
         self.people = {k: self._person(k, v, i) for i, (k, v) in enumerate(self._table(data, "people"))}
         need(self.people, "the scene file needs at least one person under people")
         both = set(self.things) & set(self.people)
@@ -304,17 +317,19 @@ class Scene:
     @staticmethod
     def _thing(key, raw):
         where = "things.%s" % key
-        known(raw, {"at", "size", "height", "seat", "base", "turn", "label", "solid", "color", "shape"}, where)
+        known(raw, {"at", "size", "height", "seat", "base", "turn", "label", "solid", "color", "shape", "form", "look", "now"}, where)
         need("at" in raw, "%s needs at: [x, y]" % where)
-        size = point(raw.get("size", [0.6, 0.6]), where + ".size")
+        form = raw.get("form", "box")
+        need(isinstance(form, str) and form in FORMS, "%s.form must be one of: %s" % (where, ", ".join(FORMS)))
+        size = point(raw.get("size", FORMS[form][0]), where + ".size")
         need(min(size) > 0, "%s.size must be above zero" % where)
-        height, shape = number(raw.get("height", 1.0), where + ".height", 0.01, 500), raw.get("shape")
+        height, shape = number(raw.get("height", FORMS[form][1]), where + ".height", 0.01, 500), raw.get("shape")
         need(shape is None or isinstance(shape, str) or (isinstance(shape, list) and all(isinstance(k, str) for k in shape)), "%s.shape must be text, or a list of lines" % where)
         need(isinstance(raw.get("solid", True), bool), "%s.solid must be true or false" % where)
         return {"at": point(raw["at"], where + ".at"), "size": size,
-                "height": height, "seat": number(raw.get("seat", height), where + ".seat", 0.01, height),
+                "height": height, "seat": number(raw.get("seat", height * 0.32 if form == "car" else height), where + ".seat", 0.01, height),
                 "base": number(raw.get("base", 0), where + ".base", 0, 500),
-                "turn": number(raw.get("turn", 0), where + ".turn"),
+                "turn": way_of(raw.get("turn", 0), where + ".turn"), "form": form, "look": words_of(raw, "look").rstrip("."), "now": words_of(raw, "now").rstrip("."),
                 "label": words_of(raw, "label", key.replace("_", " ")),
                 "solid": bool(raw.get("solid", min(size) >= 0.3 and height >= 0.15)),
                 "color": rgb(raw.get("color", "#9aa5b1"), where + ".color"), "shape": shape}
@@ -333,6 +348,60 @@ class Scene:
                 "pictures": list(shown), "keep": words_of(raw, "keep").rstrip("."), "voice": words_of(raw, "voice").rstrip(".")}
 
     # -- one moment in time
+
+    def then(self, things):
+        """The same scene at a moment when its things are like this."""
+        if things == self.things:
+            return self
+        other = copy.copy(self)
+        other.things, other.looks, other.solids, other.kept = things, {}, None, None
+        return other
+
+    def split(self, changes, where):
+        """The people and the things that some changes name."""
+        need(isinstance(changes, dict), "%s must be a JSON object of name: state" % where)
+        return {k: v for k, v in changes.items() if k not in self.props}, {k: v for k, v in changes.items() if k in self.props}
+
+    def moved(self, changes, where):
+        """The scene after its things have changed. What is not mentioned stays as it is, null takes a thing away, and {} brings it in as it was described."""
+        out = dict(self.things)
+        for key, raw in changes.items():
+            spot = "%s.%s" % (where, key)
+            if raw is None:
+                out.pop(key, None)
+                continue
+            known(raw, {"at", "turn", "base", "size", "height", "color", "now"}, spot)
+            t = dict(out.get(key) or self.props[key])
+            plain = t["seat"] >= t["height"]
+            if "at" in raw:
+                t["at"] = point(raw["at"], spot + ".at")
+            if "turn" in raw:
+                t["turn"] = way_of(raw["turn"], spot + ".turn")
+            if "base" in raw:
+                t["base"] = number(raw["base"], spot + ".base", 0, 500)
+            if "size" in raw:
+                t["size"] = point(raw["size"], spot + ".size")
+                need(min(t["size"]) > 0, "%s.size must be above zero" % spot)
+            if "height" in raw:
+                t["height"] = number(raw["height"], spot + ".height", 0.01, 500)
+                t["seat"] = t["height"] if plain else min(t["seat"], t["height"])
+            if "color" in raw:
+                t["color"] = rgb(raw["color"], spot + ".color")
+            if "now" in raw:
+                t["now"] = words_of(raw, "now").rstrip(".")
+            out[key] = t
+        return self.then({k: out[k] for k in self.props if k in out})
+
+    def riding(self, states, was):
+        """Whoever is on a thing that has moved since then goes along with it."""
+        out = dict(states)
+        for who, st in states.items():
+            a, b = was.things.get(st["on"]), self.things.get(st["on"])
+            if st["ground"] and st["ground"] not in self.things:
+                st = out[who] = dict(st, ground=None)
+            if a and b and (a["at"] != b["at"] or a["turn"] != b["turn"]):
+                out[who] = dict(st, at=on_board(a, b, st["at"]), facing=(st["facing"] + b["turn"] - a["turn"]) % 360.0)
+        return out
 
     def _direction(self, value, here, states, cam_at, where):
         if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -364,13 +433,13 @@ class Scene:
             if who.startswith("_"):
                 continue
             spot = "%s.%s" % (where, who)
-            need(who in self.people, "%s: there is no person called %r under people" % (where, who))
+            need(who in self.people, "%s: there is no person called %r under people, and no thing either" % (where, who))
             if raw is None:
                 now.pop(who, None)
                 continue
-            known(raw, {"at", "facing", "pose", "head_to", "look", "arrows", "on", "lift", "keep_facing"}, spot)
+            known(raw, {"at", "facing", "pose", "head_to", "look", "arrows", "on", "lift", "keep_facing", "now"}, spot)
             fresh = who not in now
-            st = now.get(who) or {"at": None, "facing": 0.0, "pose": "stand", "arrows": {}, "ground": None, "lift": 0.0}
+            st = now.get(who) or {"at": None, "facing": 0.0, "pose": "stand", "arrows": {}, "ground": None, "lift": 0.0, "now": ""}
             if fresh:
                 need("at" in raw, "%s appears for the first time, so it needs at: [x, y]" % spot)
                 need("facing" in raw or "head_to" in raw, "%s appears for the first time, so it needs a facing" % spot)
@@ -410,6 +479,8 @@ class Scene:
                 st["ground"] = raw["on"] or ""
             if "lift" in raw:
                 st["lift"] = number(raw["lift"], spot + ".lift", 0, 100)
+            if "now" in raw:
+                st["now"] = words_of(raw, "now").rstrip(".")
             st["keep_facing"] = bool(raw.get("keep_facing", False))
             now[who] = st
             turning.append((who, raw, spot, changed))
@@ -431,7 +502,7 @@ class Scene:
 
     def support(self, st):
         """What carries somebody: the thing named with on. For a person who sits or lies, also the chair or bed at that spot, and the stage that stands on."""
-        if not resting(st) or st["ground"] == "":       # "" is an on: null in the scene file, for somebody under a table
+        if not resting(st) or st["ground"] == "" or (st["lift"] > 0.3 and not st["ground"]):       # "" is an on: null in the scene file, for somebody under a table. Who flies over a car does not lie on it
             return st["ground"] or None
         key = st["ground"]
         while True:
@@ -485,7 +556,7 @@ class Scene:
         elif isinstance(aim, str) and aim in self.things:
             t = self.things[aim]
             aim, high = t["at"], t["base"] + t["height"] / 2
-        elif isinstance(aim, str) and aim in self.people:
+        elif isinstance(aim, str) and (aim in self.people or aim in self.props):
             raise Problem("%s.aim: %s is not in the scene at that moment" % (where, aim))
         else:
             need(not isinstance(aim, str), "%s.aim: there is no thing or person called %r" % (where, aim))
@@ -503,8 +574,9 @@ class Scene:
         need(on is None or isinstance(on, str) or (isinstance(on, list) and on and all(isinstance(k, str) for k in on)), "%s.on must be a person, or a list of people" % where)
         crowd = [on] if isinstance(on, str) else list(on or states)
         for who in crowd + ([raw["over"]] if "over" in raw else []):
-            need(isinstance(who, str) and who in states, "%s: %r is not in the scene at that moment" % (where, who))
-        need(crowd, "%s: nobody is in the scene at that moment, so give the camera a place (at)" % where)
+            need(isinstance(who, str) and (who in states or (who in self.things and name != "over")), "%s: %r is not in the scene at that moment" % (where, who))
+        cars, crowd = [self.things[w] for w in crowd if w in self.things], [w for w in crowd if w in states]
+        need(crowd or cars, "%s: nobody is in the scene at that moment, so give the camera a place (at)" % where)
         share, up, lens = SHOTS[name]
         lens = number(raw.get("lens", lens), where + ".lens", 8, 400)
         eye = before.at if before else (self.width / 2, -max(2.5, self.depth * 0.7))        # stay on the side where the camera was: left and right must not swap
@@ -520,13 +592,13 @@ class Scene:
         else:
             need("over" not in raw, '%s.over goes with "shot": "over"' % where)
             half = Camera((0, 0), 1.0, (0, 1, 1.0), lens, self.size)
-            spots = [states[w]["at"] for w in crowd]
-            x, y = (sum(p[i] for p in spots) / len(spots) for i in (0, 1))
-            low, top = min(self.level(w, states[w], 0.0) for w in crowd), max(self.level(w, states[w], 1.0) for w in crowd)
+            spots = [states[w]["at"] for w in crowd] + [q for t in cars for q in corners(t)]
+            x, y = (sum(p[i] for p in [states[w]["at"] for w in crowd] + [t["at"] for t in cars]) / (len(crowd) + len(cars)) for i in (0, 1))
+            low, top = min([self.level(w, states[w], 0.0) for w in crowd] + [t["base"] for t in cars]), max([self.level(w, states[w], 1.0) for w in crowd] + [t["base"] + t["height"] for t in cars])
             flat = [w for w in crowd if head_turn(states[w]) is not None]
-            tall = max(self.people[w]["height"] for w in crowd)
-            way = self._shot_from(raw.get("from"), crowd, states, (x, y), eye, where + ".from")
-            if name == "close" and len(crowd) == 1:
+            tall = max([self.people[w]["height"] for w in crowd] + [t["height"] for t in cars])
+            way = self._shot_from(raw.get("from"), crowd, states, (x, y), eye, where + ".from", cars)
+            if name == "close" and len(crowd) == 1 and not cars:
                 x, y, top = crown(self, crowd[0], states[crowd[0]])
                 high, aim_up = 0.42 * tall, top - 0.10 * tall if not flat else top
             elif name == "medium":
@@ -536,24 +608,26 @@ class Scene:
             dx, dy = heading(way)
             across_ = max(abs(p[0] * dy - p[1] * dx - (x * dy - y * dx)) for p in spots) * 2 + (0.5 if name == "close" else 1.0) + (0.8 * tall if flat and name != "close" else 0)
             near = max((p[0] - x) * dx + (p[1] - y) * dy for p in spots)
-            far = max(high / (2 * half.ty), across_ / (2 * half.tx) if len(crowd) > 1 or (flat and name != "close") else 0) + max(near, 0)
+            far = max(high / (2 * half.ty), across_ / (2 * half.tx) if len(crowd) > 1 or cars or (flat and name != "close") else 0) + max(near, 0)
             far = number(raw.get("distance", max(far, 0.6)), where + ".distance", 0.2, 500)
             out.update(at=[x + dx * far, y + dy * far], up=aim_up + 0.05 if up is None else low + up if up < 1 else top + up, aim_up=aim_up,
-                       aim=crowd[0] if len(crowd) == 1 and not flat else [x, y])
+                       aim=crowd[0] if len(crowd) == 1 and not flat and not cars else [x, y])
         return dict(out, **{k: raw[k] for k in ("up", "aim", "aim_up") if k in raw})
 
-    def _shot_from(self, value, crowd, states, middle, eye, where):
+    def _shot_from(self, value, crowd, states, middle, eye, where, cars=()):
         """The compass direction in which the camera stands, seen from the people it films."""
-        st, sides = states[crowd[0]], ("front", "front-right", "right", "back-right", "back", "back-left", "left", "front-left")
+        sides = ("front", "front-right", "right", "back-right", "back", "back-left", "left", "front-left")
+        spots = [states[w] for w in crowd] + [dict(t, facing=t["turn"]) for t in cars]
+        st = spots[0]
         if value is None:
-            if len(crowd) > 1:          # across the line between them
-                line = bearing(st["at"], states[crowd[-1]]["at"])
+            if len(spots) > 1:          # across the line between them
+                line = bearing(st["at"], spots[-1]["at"])
                 ways = (line + 90, line - 90)
             else:
                 ways = (st["facing"] + 35, st["facing"] - 35)
             return min(ways, key=lambda w: abs(wrap(w - bearing(middle, eye)))) % 360
         if isinstance(value, str) and value in sides:
-            need(len(crowd) == 1, "%s: %r needs one person. For several people use degrees or a compass word, such as south" % (where, value))
+            need(len(spots) == 1, "%s: %r needs one person. For several people use degrees or a compass word, such as south" % (where, value))
             return (st["facing"] + 45 * sides.index(value)) % 360
         need(value in COMPASS if isinstance(value, str) else True, "%s must be degrees, a compass word, or one of: %s" % (where, ", ".join(sides)))
         return float(COMPASS[value]) if isinstance(value, str) else number(value, where) % 360
@@ -594,7 +668,13 @@ class Scene:
         return max([t["base"] + t["height"] for t in self.things.values() if t["solid"] and 0.05 < t["base"] + t["height"] <= base and inside(t, st["at"])], default=0.0)
 
     def seat(self, st):
-        return self.things[st["on"]]["base"] + self.things[st["on"]]["seat"] if st["on"] else 0.0
+        """Height of what carries somebody. In a car that is the seat for a sitter, and for anybody else the bonnet or the roof."""
+        if not st["on"]:
+            return 0.0
+        t = self.things[st["on"]]
+        if t["form"] == "car" and st.get("pose", "sit") != "sit":
+            return max(b["base"] + b["height"] for i, b in enumerate(pieces(t)) if i == 0 or inside(b, st["at"]))
+        return t["base"] + t["seat"]
 
     # -- clips
 
@@ -634,55 +714,67 @@ class Scene:
             spots = {t: blend(self, c, t).pos for t, _ in c.keys}
             self._people_of(c, raw, before, spots.get, where)
             self._camera_of(c, dict(cam), steps, before, where)
-        c.leaves = self.states(raw.get("seen") or {}, c.end, c.cam_end.pos, where + ".seen")
+        who, what = self.split(raw.get("seen") or {}, where + ".seen")
+        c.after = c.last.moved(what, where + ".seen")
+        c.leaves = c.after.states(who, c.after.riding(c.end, c.last), c.cam_end.pos, where + ".seen")
         c.seen = sorted(raw.get("seen") or {})
         return c
 
     def _people_of(self, c, raw, before, camera_spot, where):
-        """Where everybody is at the start, at each beat and at the end."""
-        c.carried, cam_at = before.leaves if before else {}, camera_spot(0.0)
+        """Where everybody is at the start, at each beat and at the end. c.stages is the scene with its things as they are at those moments."""
+        c.carried, cam_at, was = before.leaves if before else {}, camera_spot(0.0), before.after if before else self
         if before and math.dist(before.cam_end.pos, cam_at) > 0.05:
-            was = Spot(before.cam_end.pos)
-            c.carried = {w: dict(s, arrows={k: was if v == "camera" else v for k, v in s["arrows"].items()}) for w, s in c.carried.items()}
-        start = self.states(raw.get("start") or {}, c.carried, cam_at, where + ".start")
-        c.keys, last = [(0.0, start)], start
+            eye = Spot(before.cam_end.pos)
+            c.carried = {w: dict(s, arrows={k: eye if v == "camera" else v for k, v in s["arrows"].items()}) for w, s in c.carried.items()}
+        who, what = self.split(raw.get("start") or {}, where + ".start")
+        stage = was.moved(what, where + ".start")
+        start = stage.states(who, stage.riding(c.carried, was), cam_at, where + ".start")
+        c.keys, c.stages, last = [(0.0, start)], [(0.0, stage)], start
         beats, c.notes = raw.get("beats") or [], []
         for j, beat in enumerate(beats):
             spot = "%s.beats[%d]" % (where, j)
             t = number(beat["t"], spot + ".t", 0, c.seconds)
             need(c.keys[-1][0] < t < c.seconds, "%s.t must come after the one before and before the clip ends" % spot)
-            now = self.on_the_way(last, {k: v for k, v in beat.items() if k not in ("t", "camera")}, beats[j + 1] if j + 1 < len(beats) else raw.get("end"), spot)
-            before_, last = last, self.states(now, last, camera_spot(t), spot)
+            who, what = self.split({k: v for k, v in beat.items() if k not in ("t", "camera")}, spot)
+            now = self.on_the_way(last, who, beats[j + 1] if j + 1 < len(beats) else raw.get("end"), spot)
+            was, stage = stage, stage.moved(what, spot)
+            before_, last = last, stage.states(now, stage.riding(last, was), camera_spot(t), spot)
             c.notes += self.forgotten(before_, now, last, "at %g seconds" % t)
             c.keys.append((t, last))
-        end = self.states(raw.get("end") or {}, last, camera_spot(c.seconds), where + ".end")
-        c.notes += self.forgotten(last, raw.get("end") or {}, end, "at the end")
+            c.stages.append((t, stage))
+        who, what = self.split(raw.get("end") or {}, where + ".end")
+        was, stage = stage, stage.moved(what, where + ".end")
+        end = stage.states(who, stage.riding(last, was), camera_spot(c.seconds), where + ".end")
+        c.notes += self.forgotten(last, who, end, "at the end")
         c.keys.append((c.seconds, end))
-        c.start, c.end = start, end
+        c.stages.append((c.seconds, stage))
+        c.start, c.end, c.first, c.last = start, end, c.stages[0][1], stage
 
     def _camera_of(self, c, cam, steps, before, where):
         """Where the camera is at the start, at each beat that moves it and at the end."""
         start, end = c.start, c.end
         if "shot" in cam:
-            cam = self.named_shot(cam, start or end, before.cam_end if before else None, where + ".camera")
+            cam = c.first.named_shot(cam, start or end, before.cam_end if before else None, where + ".camera")
         if not isinstance(cam.get("aim"), str):      # worked out once for the whole clip, so the camera holds still
-            crowd = [(k, s) for _, st in c.keys for k, s in st.items()]
+            crowd = [(stage, k, s) for (_, stage), (_, st) in zip(c.stages, c.keys) for k, s in st.items()]
             if cam.get("aim") is None:
-                cam["aim"] = [sum(s["at"][i] for _, s in crowd) / len(crowd) for i in (0, 1)] if crowd else [self.width / 2, self.depth / 2]
+                cam["aim"] = [sum(s["at"][i] for _, _, s in crowd) / len(crowd) for i in (0, 1)] if crowd else [self.width / 2, self.depth / 2]
             if "aim_up" not in cam:
-                cam["aim_up"] = sum(self.level(k, s, 0.6) for k, s in crowd) / len(crowd) if crowd else 1.0
-        now = (cam, self.camera(cam, start or end, where + ".camera"))
+                cam["aim_up"] = sum(stage.level(k, s, 0.6) for stage, k, s in crowd) / len(crowd) if crowd else 1.0
+        now = (cam, c.first.camera(cam, start or end, where + ".camera"))
         c.path, aims = [(0.0, now[1], 0.0)], [cam["aim"]]
-        for i, ((t, st), change) in enumerate(zip(c.keys[1:], steps)):
+        for i, ((t, st), (_, stage), change) in enumerate(zip(c.keys[1:], c.stages[1:], steps)):
             final = i == len(steps) - 1
             if change or final:
                 spot = where + (".camera_end" if final else ".beats[%d].camera" % i)
-                raw, k, turn = self.camera_step(now, change, st or start or end, spot)
+                raw, k, turn = stage.camera_step(now, change, st or start or end, spot)
                 now = (raw, k)
                 c.path.append((t, k, turn))
                 aims.append(raw["aim"])
         c.cam_raw, c.cam_start, c.cam_end = now[0], c.path[0][1], c.path[-1][1]
-        c.follow = aims[0] if isinstance(aims[0], str) and aims[0] in self.people and all(a == aims[0] for a in aims) else None
+        one = aims[0] if isinstance(aims[0], str) and all(a == aims[0] for a in aims) else None
+        c.follow = one if one in self.people else None
+        c.tracks = one if one in self.props and len({stage.things[one]["at"] if one in stage.things else None for _, stage in c.stages}) > 1 else None      # a car it stays on
 
     def on_the_way(self, last, now, later, where):
         """A beat may only say where somebody is in the middle of a walk. Then they face the way they go on."""
@@ -728,7 +820,7 @@ class Scene:
             if i:
                 b = self.clips[i - 1]
                 if not c.jump:
-                    out += [("JUMP", c.id, t) for t in self._gaps(b, c)]
+                    out += [("JUMP", c.id, t) for t in self._gaps(b, c) + self._leaps(b, c)]
                     out += [("LOOK", c.id, t) for t in self._flips(b, c)]
             out += [("LOOK", c.id, t) for t in self._oddities(c)]
         return out
@@ -736,17 +828,39 @@ class Scene:
     def _gaps(self, b, c):
         return [text for who in sorted(set(c.carried) | set(c.start)) for text in self.gap(b, c, who)]
 
+    def _leaps(self, b, c):
+        """What jumps between two clips although it is not a person."""
+        out, join = [], "between clip %s and clip %s" % (b.id, c.id)
+        for key, d in self.props.items():
+            x, y, name = b.after.things.get(key), c.first.things.get(key), "the " + d["label"]
+            if not x or not y:
+                if x and shows(c.cam_start, x):
+                    out.append("%s vanishes %s. Let it go during clip %s: \"%s\": null." % (name, join, b.id, key))
+                if y and shows(b.cam_end, y):
+                    out.append("%s appears from nowhere %s. Let it come in during a clip, or take it away at the start of the first clip with \"%s\": null." % (name, join, key))
+                continue
+            d_, turn, up = math.dist(x["at"], y["at"]), abs(wrap(x["turn"] - y["turn"])), y["base"] - x["base"]
+            if d_ > MAX_STEP:
+                out.append("%s jumps %.1f m %s." % (name, d_, join))
+            if turn > MAX_TURN:
+                out.append("%s turns %d degrees %s." % (name, round(turn), join))
+            if abs(up) > MAX_STEP:
+                out.append("%s is suddenly %.1f m %s %s." % (name, abs(up), "higher" if up > 0 else "lower", join))
+            if x["now"] != y["now"]:
+                out.append("%s changes from \"%s\" to \"%s\" %s." % (name, x["now"] or "nothing special", y["now"] or "nothing special", join))
+        return [t[0].upper() + t[1:] for t in out]
+
     def gap(self, b, c, who):
         """What jumps for one person between two clips."""
         out, pose, name, x, y = [], extra("floormarks_pose"), self.people[who]["name"], c.carried.get(who), c.start.get(who)
         join = "between clip %s and clip %s" % (b.id, c.id)
         if x is None:       # nobody notices a new person at a place that the last picture did not show
-            return [] if look(self, b.cam_end, who, y, b.leaves).seen < SLIVER else [
+            return [] if look(b.after, b.cam_end, who, dict(y, on=y["on"] if y["on"] in b.after.things else None), b.leaves).seen < SLIVER else [
                 "%s appears from nowhere %s: the last picture of clip %s shows that place without them. If they were there all along, name them in clip %s too. If not, let them come in during a clip." % (name, join, b.id, b.id)]
         if y is None:
-            return [] if look(self, c.cam_start, who, x, c.start).seen < SLIVER else [
+            return [] if look(c.first, c.cam_start, who, dict(x, on=x["on"] if x["on"] in c.first.things else None), c.start).seen < SLIVER else [
                 "%s vanishes %s: the first picture of clip %s shows their place without them. Let them leave at the end of clip %s: \"%s\": null." % (name, join, c.id, b.id, who)]
-        d, turn, up = math.dist(x["at"], y["at"]), turned(x, y), self.seat(y) + y["lift"] - self.seat(x) - x["lift"]
+        d, turn, up = math.dist(x["at"], y["at"]), turned(x, y), c.first.seat(y) + y["lift"] - b.after.seat(x) - x["lift"]
         if d > MAX_STEP:
             out.append("%s jumps %.1f m %s." % (name, d, join))
         if abs(up) > MAX_STEP and (x["pose"] == y["pose"] or abs(x["lift"] - y["lift"]) > MAX_STEP):
@@ -756,9 +870,11 @@ class Scene:
         if x["pose"] != y["pose"]:
             out.append("%s changes from %s to %s %s." % (name, POSES[x["pose"]], POSES[y["pose"]], join))
         elif pose:
-            out += ["%s %s %s." % (name, t, join) for t in pose.gaps(self, who, x, y, c)]
+            out += ["%s %s %s." % (name, t, join) for t in pose.gaps(c.first, who, dict(x, on=x["on"] if x["on"] in c.first.things else None), y, c)]
         elif x["arrows"].get("head") != y["arrows"].get("head") and head_turn(y) is None and abs(wrap(looks_to(x) - looks_to(y))) > 30:
             out.append("%s turns the head by %d degrees %s." % (name, round(abs(wrap(looks_to(x) - looks_to(y)))), join))
+        if x.get("now", "") != y.get("now", ""):
+            out.append("%s changes from \"%s\" to \"%s\" %s." % (name, x.get("now") or "nothing special", y.get("now") or "nothing special", join))
         return out
 
     def _flips(self, b, c):
@@ -772,11 +888,18 @@ class Scene:
             if not (p and q and 0 <= p[0] <= 1 and 0 <= q[0] <= 1):
                 continue
             seen[who] = (p[0], q[0])
-            m, n = (math.sin(math.radians(cam.view_angle(self.middle(who, s), s["facing"] + (head_turn(s) or 0.0)))) for cam, s in ((b.cam_end, x), (c.cam_start, y)))
+            m, n = (math.sin(math.radians(cam.view_angle(stage.middle(who, s), s["facing"] + (head_turn(s) or 0.0)))) for stage, cam, s in ((b.after, b.cam_end, x), (c.first, c.cam_start, y)))
             if m * n < 0 and min(abs(m), abs(n)) > 0.4 and turned(x, y) <= MAX_TURN:
                 out.append("%s has not turned, but %s frame %s at the end of clip %s and frame %s at the start of clip %s, because the "
                            "camera is now on the other side. Viewers read that as a mistake. Keep the camera on one side, or show it moving across."
                            % (self.people[who]["name"], "faces" if head_turn(y) is None else "the head points to", side(m), b.id, side(n), c.id))
+        for key, d in self.props.items():
+            x, y = b.after.things.get(key), c.first.things.get(key)
+            if d["form"] == "car" and x and y and shows(b.cam_end, x) and shows(c.cam_start, y) and abs(wrap(x["turn"] - y["turn"])) <= MAX_TURN:
+                m, n = (math.sin(math.radians(cam.view_angle(middle_of(t), t["turn"]))) for cam, t in ((b.cam_end, x), (c.cam_start, y)))
+                if m * n < 0 and min(abs(m), abs(n)) > 0.4:
+                    out.append("the %s has not turned, but its front points to frame %s at the end of clip %s and to frame %s at the start of clip %s, because the "
+                               "camera is now on the other side. Viewers read that as driving back. Keep the camera on one side, or show it moving across." % (d["label"], side(m), b.id, side(n), c.id))
         names = sorted(seen)
         for i, k in enumerate(names):
             for j in names[i + 1:]:
@@ -784,6 +907,77 @@ class Scene:
                 if m * n < 0 and min(abs(m), abs(n)) > 0.08:
                     out.append("%s and %s swap sides of the frame between clip %s and clip %s, because the camera has crossed the line between them."
                                % (self.people[k]["name"], self.people[j]["name"], b.id, c.id))
+        return out
+
+    def _crashes(self, c):
+        """Where something that moves goes through somebody or something else, and what else looks wrong about its way."""
+        out, told = [], set()
+        steps = [c.seconds * i / 60 for i in range(61)]
+        for when, stage in [(t, scene_at(self, c, t)) for t in steps]:
+            i = max(n for n in range(len(c.keys) - 1) if c.keys[n][0] <= when)
+            (t0, a), (t1, b) = c.keys[i], c.keys[i + 1]
+            k = ease((when - t0) / (t1 - t0))
+            for key, t in stage.things.items():
+                if not t["solid"] or c.first.things.get(key) == c.last.things.get(key) == t:
+                    continue
+                for who in a:
+                    if who in b and (who, key) not in told and key not in (a[who]["on"], b[who]["on"]):
+                        spot = tuple(p + (q - p) * k for p, q in zip(a[who]["at"], b[who]["at"]))
+                        low = a[who]["lift"] + (b[who]["lift"] - a[who]["lift"]) * k + (self.seat(dict(a[who], on=None)))
+                        if inside(t, spot, -0.05) and t["base"] < low + 1.0 and t["base"] + t["height"] > low + 0.1:
+                            told.add((who, key))
+                            out.append("the %s goes through %s at about %.1f seconds. Change the way of one of them, or say on: %r." % (t["label"], self.people[who]["name"], when, key))
+                for other, u in stage.things.items():
+                    if other != key and u["solid"] and frozenset((key, other)) not in told and min(t["base"] + t["height"], u["base"] + u["height"]) - max(t["base"], u["base"]) > 0.1:
+                        if any(inside(u, q, -0.1) for q in corners(t)) or any(inside(t, q, -0.1) for q in corners(u)):
+                            told.add(frozenset((key, other)))
+                            out.append("the %s goes into the %s at about %.1f seconds. If they should not touch, change the way." % (t["label"], u["label"], when))
+        for (t0, m), (t1, n) in zip(c.stages, c.stages[1:]):
+            for key, t in n.things.items():
+                was = m.things.get(key)
+                if was and math.dist(was["at"], t["at"]) / (t1 - t0) > 45:
+                    out.append("the %s covers %.0f m in %.1f seconds, which is %.0f km an hour. Allow more time or less distance." % (t["label"], math.dist(was["at"], t["at"]), t1 - t0, 3.6 * math.dist(was["at"], t["at"]) / (t1 - t0)))
+        return out
+
+    def _frame(self, word, st, cam):
+        """What looks wrong in the first or the last frame, with the things as they are at that moment."""
+        out = []
+        for who, s in st.items():
+            name = self.people[who]["name"]
+            if not (-0.01 <= s["at"][0] <= self.width + 0.01 and -0.01 <= s["at"][1] <= self.depth + 0.01):
+                out.append("%s is outside the place at the %s." % (name, word))
+            floor = self.rest(s) + s["lift"]
+            for k, t in self.things.items():
+                if t["solid"] and s["on"] != k and s["ground"] != "" and t["base"] < floor + 1.0 and t["base"] + t["height"] > floor + 0.1 and inside(t, s["at"], -0.05):
+                    out.append("%s is inside the %s at the %s. Move them, or say on: %r." % (name, t["label"], word, k))
+            on = self.things.get(s["on"])
+            if on and gap_to(on, s["at"]) > 0.1:
+                out.append("%s is said to be on the %s at the %s, but the place given is %.1f m beside it." % (name, on["label"], word, gap_to(on, s["at"])))
+            if on and s["pose"] == "sit" and on["seat"] == on["height"] and self.seat(s) - self.rest(s) > 1.1:
+                out.append("%s sits on top of the %s at the %s, %.1f m up. If they should sit in it, give it a seat: the height of its seats." % (name, on["label"], word, self.seat(s)))
+            if on and s["pose"] == "sit" and on["height"] - on["seat"] < 0.7 and not {"legs", "left_leg", "right_leg"} & set(s["arrows"]):       # in a car the legs may be inside it
+                dx, dy = heading(s["facing"])
+                if inside(on, (s["at"][0] + dx * 0.24 * self.people[who]["height"], s["at"][1] + dy * 0.24 * self.people[who]["height"]), -0.15):
+                    out.append("%s sits so far back on the %s at the %s that the legs are inside it. Put them at its edge, facing outward, or use sit_floor to sit on top of it." % (name, on["label"], word))
+            if s["pose"] == "sit" and not s["on"]:
+                near = sorted((gap_to(t, s["at"]), t["label"]) for t in self.things.values() if t["solid"] and 0.25 <= t["seat"] <= 1.0 and gap_to(t, s["at"]) < 0.6)
+                if near:
+                    out.append("%s sits beside the %s at the %s, not on it. Give them its place: at is where the hips are." % (name, near[0][1], word))
+            v = look(self, cam, who, s, st)
+            if not v.lying and not v.high and v.parts["head"][0] < 1 and v.past["top"] > 0.02 and v.inside > 0.3:
+                out.append("the top of the frame cuts off %s's head at the %s. Raise the camera aim (aim_up) or move back." % (name, word))
+            if v.seen >= SLIVER and v.mostly_out and v.glimpse().startswith("edge"):
+                out.append("only the edge of %s shows in the picture at the %s. Move the person or the camera a little, so that they are clearly in or out." % (name, word))
+            if v.seen < SLIVER and v.inside > 0.3:
+                out.append("%s cannot be seen at the %s: %s. Move the camera or the person, if that is not meant." % (name, word, v.cover()))
+            aim = s["targets"].get("head")
+            if aim and head_turn(s) is None and math.dist(aim[:2], s["at"]) > 0.05 and abs(wrap(bearing(s["at"], aim) - s["facing"])) > 110:
+                out.append("%s faces away from %s at the %s, so cannot look there without turning." % (name, target_name(self, s["arrows"]["head"]), word))
+        ids = sorted(st)
+        for i, k in enumerate(ids):
+            for j in ids[i + 1:]:
+                if apart(self, k, st[k], j, st[j]) < 0.25:
+                    out.append("%s and %s overlap at the %s. Move one of them." % (self.people[k]["name"], self.people[j]["name"], word))
         return out
 
     def _oddities(self, c):
@@ -795,62 +989,30 @@ class Scene:
             bent = lambda clip: {w for _, st in clip.keys for w, s in st.items() if any(not isinstance(v, str) for v in s["arrows"].values())}
             told = set().union(*(bent(b) for b in self.clips[:self.clips.index(c)]))
             out += ["%s has arrows. They are used in the mid and full versions only; here only the pose word counts." % self.people[w]["name"] for w in sorted(bent(c) - told)]
-        for word, cam in (("start", c.cam_start), ("end", c.cam_end)):
-            out += ["the camera is inside the %s at the %s. Move it." % (t["label"], word) for t in self.things.values()
+        for word, cam, stage in (("start", c.cam_start, c.first), ("end", c.cam_end, c.last)):
+            out += ["the camera is inside the %s at the %s. Move it." % (t["label"], word) for t in stage.things.values()
                     if t["solid"] and any(inside(b, cam.at) and b["base"] < cam.up < b["base"] + b["height"] for b in pieces(t))]       # above the seats of a car there is room for it
-        for (t0, a), (t1, b) in zip(c.keys, c.keys[1:]):
+        for (t0, a), (t1, b), (_, m), (_, n) in zip(c.keys, c.keys[1:], c.stages, c.stages[1:]):
+            still = {k: t for k, t in m.things.items() if n.things.get(k) == t}
             for who in b:
                 if who in a:
                     speed = math.dist(a[who]["at"], b[who]["at"]) / (t1 - t0)
-                    if speed > 2.5:
+                    if speed > (6 if "run" in (a[who]["pose"], b[who]["pose"]) else 2.5) and max(a[who]["lift"], b[who]["lift"]) < 0.3 and not (a[who]["on"] and a[who]["on"] == b[who]["on"] and a[who]["on"] not in still):
                         out.append("%s has to cover %.1f m in %.1f seconds (%.1f m a second; a walk is about 1.4, a run about 4). Allow more time or less distance."
                                    % (self.people[who]["name"], math.dist(a[who]["at"], b[who]["at"]), t1 - t0, speed))
                     if math.dist(a[who]["at"], b[who]["at"]) > 0.3:
-                        for k, t in self.things.items():
+                        for k, t in still.items():
                             p, q = (s["at"] + (t["base"] + t["height"] / 2,) for s in (a[who], b[who]))
-                            floor = min(self.rest(s) + s["lift"] for s in (a[who], b[who]))
+                            floor = min(stage.rest(s) + s["lift"] for stage, s in ((m, a[who]), (n, b[who])))
                             if t["solid"] and t["base"] < floor + 1.0 and t["base"] + t["height"] > floor + 0.1 and not inside(t, p) and not inside(t, q) and blocks(t, p, q):
                                 out.append("%s goes straight through the %s between %g and %g seconds. Add a beat that leads round it." % (self.people[who]["name"], t["label"], t0, t1))
-        for word, st, cam in (("start", c.start, c.cam_start), ("end", c.end, c.cam_end)):
-            for who, s in st.items():
-                name = self.people[who]["name"]
-                if not (-0.01 <= s["at"][0] <= self.width + 0.01 and -0.01 <= s["at"][1] <= self.depth + 0.01):
-                    out.append("%s is outside the place at the %s." % (name, word))
-                floor = self.rest(s) + s["lift"]
-                for k, t in self.things.items():
-                    if t["solid"] and s["on"] != k and s["ground"] != "" and t["base"] < floor + 1.0 and t["base"] + t["height"] > floor + 0.1 and inside(t, s["at"], -0.05):
-                        out.append("%s is inside the %s at the %s. Move them, or say on: %r." % (name, t["label"], word, k))
-                on = self.things.get(s["on"])
-                if on and gap_to(on, s["at"]) > 0.1:
-                    out.append("%s is said to be on the %s at the %s, but the place given is %.1f m beside it." % (name, on["label"], word, gap_to(on, s["at"])))
-                if on and s["pose"] == "sit" and on["seat"] == on["height"] and self.seat(s) - self.rest(s) > 1.1:
-                    out.append("%s sits on top of the %s at the %s, %.1f m up. If they should sit in it, give it a seat: the height of its seats." % (name, on["label"], word, self.seat(s)))
-                if on and s["pose"] == "sit" and on["height"] - on["seat"] < 0.7 and not {"legs", "left_leg", "right_leg"} & set(s["arrows"]):       # in a car the legs may be inside it
-                    dx, dy = heading(s["facing"])
-                    if inside(on, (s["at"][0] + dx * 0.24 * self.people[who]["height"], s["at"][1] + dy * 0.24 * self.people[who]["height"]), -0.15):
-                        out.append("%s sits so far back on the %s at the %s that the legs are inside it. Put them at its edge, facing outward, or use sit_floor to sit on top of it." % (name, on["label"], word))
-                if s["pose"] == "sit" and not s["on"]:
-                    near = sorted((gap_to(t, s["at"]), t["label"]) for t in self.things.values() if t["solid"] and 0.25 <= t["seat"] <= 1.0 and gap_to(t, s["at"]) < 0.6)
-                    if near:
-                        out.append("%s sits beside the %s at the %s, not on it. Give them its place: at is where the hips are." % (name, near[0][1], word))
-                v = look(self, cam, who, s, st)
-                if not v.lying and not v.high and v.parts["head"][0] < 1 and v.past["top"] > 0.02 and v.inside > 0.3:
-                    out.append("the top of the frame cuts off %s's head at the %s. Raise the camera aim (aim_up) or move back." % (name, word))
-                if v.seen >= SLIVER and v.mostly_out and v.glimpse().startswith("edge"):
-                    out.append("only the edge of %s shows in the picture at the %s. Move the person or the camera a little, so that they are clearly in or out." % (name, word))
-                if v.seen < SLIVER and v.inside > 0.3:
-                    out.append("%s cannot be seen at the %s: %s. Move the camera or the person, if that is not meant." % (name, word, v.cover()))
-                aim = s["targets"].get("head")
-                if aim and head_turn(s) is None and math.dist(aim[:2], s["at"]) > 0.05 and abs(wrap(bearing(s["at"], aim) - s["facing"])) > 110:
-                    out.append("%s faces away from %s at the %s, so cannot look there without turning." % (name, target_name(self, s["arrows"]["head"]), word))
-            ids = sorted(st)
-            for i, k in enumerate(ids):
-                for j in ids[i + 1:]:
-                    if apart(self, k, st[k], j, st[j]) < 0.25:
-                        out.append("%s and %s overlap at the %s. Move one of them." % (self.people[k]["name"], self.people[j]["name"], word))
+        if rolls(c):
+            out += self._crashes(c)
+        for word, st, cam, stage in (("start", c.start, c.cam_start, c.first), ("end", c.end, c.cam_end, c.last)):
+            out += stage._frame(word, st, cam)
         if travels(c):
             way = [(t, blend(self, c, t)) for t in (c.seconds * i / 40 for i in range(1, 40))]
-            hit = {t["label"]: when for when, cam in reversed(way) for t in self.things.values() if t["solid"] and any(inside(b, cam.at) and b["base"] < cam.up < b["base"] + b["height"] for b in pieces(t))}
+            hit = {t["label"]: when for when, cam in reversed(way) for t in scene_at(self, c, when).things.values() if t["solid"] and any(inside(b, cam.at) and b["base"] < cam.up < b["base"] + b["height"] for b in pieces(t))}
             out += ["the camera goes through the %s at about %.1f seconds. Change its way." % row for row in sorted(hit.items())]
             for who in c.start:
                 for when, cam in way:
@@ -861,8 +1023,8 @@ class Scene:
                         if math.dist((x, y), cam.at) < 0.4 and cam.up < self.level(who, a[who], 1.0) + 0.2:
                             out.append("the camera runs into %s at about %.1f seconds. Keep it further away." % (self.people[who]["name"], when))
                             break
-        views = ((c.cam_start, c.start), (c.cam_end, c.end))
-        if any(st for _, st in views) and all(look(self, cam, w, s, st).inside < SLIVER for cam, st in views for w, s in st.items()):
+        views = ((c.first, c.cam_start, c.start), (c.last, c.cam_end, c.end))
+        if any(st for _, _, st in views) and all(look(stage, cam, w, s, st).inside < SLIVER for stage, cam, st in views for w, s in st.items()):
             out.append("the camera sees nobody at the start or the end. Check where it stands (at) and where it points (aim).")
         return out
 
@@ -904,8 +1066,35 @@ def own_axes(t, p):
     return (dx * c - dy * s, dx * s + dy * c, (p[2] if len(p) > 2 else 0.0) - t["base"] - t["height"] / 2)
 
 
+def car_kind(t):
+    """A car is drawn as a saloon, an SUV or a van, whichever its size and height fit. As shares of its height: the lower edge of the windows.
+    As shares of its length, from the middle, with the front above 0: where the cabin begins and ends, and the roof."""
+    k = t["height"] / t["size"][1]
+    return ("saloon", 0.63, (-0.385, 0.185), (-0.25, -0.02)) if k < 0.34 else ("suv", 0.60, (-0.485, 0.17), (-0.42, -0.02)) if k < 0.40 else ("van", 0.47, (-0.5, 0.34), (-0.49, 0.17))
+
+
+def middle_of(t):
+    return t["at"] + (t["base"] + t["height"] / 2,)
+
+
+def on_board(a, b, p):
+    """Where a spot on a thing is after the thing has gone from a to b."""
+    (x, y, _), (s, c) = own_axes(a, p), heading(b["turn"])
+    return (b["at"][0] + x * c + y * s, b["at"][1] - x * s + y * c)
+
+
+def shows(cam, t):
+    """Is any part of a thing in the picture? What stands in front of it does not count."""
+    return in_frame(cam.frame(middle_of(t))) or any(in_frame(cam.frame(p + (t["base"] + t["height"] * k,))) for p in corners(t) for k in (0, 0.5, 1))
+
+
 def pieces(t):
-    """A thing as plain boxes: one, or a seat and the back behind it."""
+    """A thing as plain boxes: one, or a seat and the back behind it, or the body and the cabin of a car."""
+    if t["form"] == "car":
+        (w, d), h, (s, c), (kind, belt, (a, b), roof) = t["size"], t["height"], heading(t["turn"]), car_kind(t)
+        spot = lambda a, b: (t["at"][0] + s * (a + b) / 2 * d, t["at"][1] + c * (a + b) / 2 * d)
+        return [dict(t, height=belt * h, seat=belt * h, part="body"),
+                dict(t, at=spot(a, b), size=(w * 0.88, d * (b - a)), base=t["base"] + belt * h, height=(1 - belt) * h, seat=(1 - belt) * h, part="cabin", kind=kind, roof=dict(at=spot(*roof), size=(w * 0.76, d * (roof[1] - roof[0]))))]
     if t["seat"] >= t["height"]:
         return [t]
     (w, d), (s, c) = t["size"], heading(t["turn"])
@@ -1245,7 +1434,9 @@ def between_us(scene, cam, who, st, crowd):
         return abs(px * dy - py * dx) / n < r and -r < (px * dx + py * dy) / n < n + r
     for k, t in scene.shown(cam).items():
         if close(t["at"], math.hypot(*t["size"]) / 2 + 0.9 * h):       # a sitter's legs may be drawn inside a deep sofa, so its seat does not count as hiding them
-            things += [("the " + t["label"], b) for b in pieces(t)[1 if k == st["on"] and st["pose"] == "sit" else 0:]]
+            own = k == st["on"] and st["pose"] == "sit"
+            parts = pieces(t)
+            things += [("the " + t["label"], b) for b in (parts[:1] if own and t["form"] == "car" else parts[1:] if own else parts)]       # through the windows of a car a sitter can be seen
     for k, s in (crowd or {}).items():
         tall = scene.people[k]["height"]
         if k != who and close(s["at"], 0.9 * (h + tall)):
@@ -1283,7 +1474,8 @@ def ends(scene, who, st):
 def describe(scene, cam, who, st, pose=None, crowd=None):
     """One person, in words a video model can follow. crowd is everybody at that moment, because people hide people."""
     person, v, on = scene.people[who], look(scene, cam, who, st, crowd), scene.things.get(st["on"])
-    label, part = person["name"] + (" (%s)" % person["look"] if person["look"] else ""), v.glimpse()
+    about = "; ".join([person["look"]] * bool(person["look"]) + ["always " + person["keep"]] * bool(person["keep"]) + ["now " + st["now"]] * bool(st.get("now")))
+    label, part = person["name"] + (" (%s)" % about if about else ""), v.glimpse()
     if not part:
         return "%s: %s. Do not show %s." % (label, v.where() if v.inside < SLIVER else v.cover(), person["name"])
     if v.mostly_out:
@@ -1307,16 +1499,64 @@ def describe(scene, cam, who, st, pose=None, crowd=None):
     return " ".join(bits + place_words(scene, cam, st))
 
 
+def by_then(scene, cam, who, st, crowd):
+    """Where somebody is at a moment in between, for a clip whose movement is left to the video model: the place and one word, without arms and legs."""
+    v, name = look(scene, cam, who, st, crowd), scene.people[who]["name"]
+    if not v.glimpse():
+        return "- %s by then: %s." % (name, "out of the picture" if v.inside < SLIVER else v.cover())
+    on = " on the %s" % scene.things[st["on"]]["label"] if st["on"] else ""
+    return "- %s by then: %s%s%s, %s, about %.0f m from the camera." % (name, POSES[st["pose"]], on, ", in the air" if st["lift"] > 0.3 else "", across(v.x), v.far)
+
+
+def told(c):
+    """The things that the text describes one by one: cars, and whatever moves, has changed or comes and goes. All others are named in one line."""
+    return [k for k, d in c.first.props.items() if d["form"] != "box" or d["now"] or any(stage.things.get(k) != d for _, stage in c.stages)]
+
+
+def goes(c, key):
+    """Does this thing change its place or its size in the clip, or come, or go?"""
+    return len({str(dict(stage.things[key], now="", color="")) if key in stage.things else "" for _, stage in c.stages}) > 1
+
+
+def thing_words(cam, t, does="", new=True):
+    """One such thing, in words a video model can follow. What it looks like is told where it is new."""
+    seen, name = shows(cam, t), t["label"][0].upper() + t["label"][1:]
+    about = "; ".join([t["look"]] * bool(t["look"] and new and seen) + [t["now"]] * bool(t["now"]))
+    name, p = name + (" (%s)" % about if about else "") + does, cam.frame(middle_of(t))
+    if not seen:
+        return "%s: not in the picture." % name
+    whole = all(in_frame(cam.frame(q + (t["base"] + t["height"] * k,))) for q in corners(t) for k in (0, 1))
+    bits = ["%s (%d%% across from the left), %.1f m from the camera" % (across(p[0]), round(100 * p[0]), p[2]) if in_frame(p) else "at the edge of the picture"]
+    bits += [] if whole or not in_frame(p) else ["partly out of the picture"]
+    if t["form"] == "car":
+        bits.append("the front pointing %s" % toward_words(cam.view_angle(middle_of(t), t["turn"]), cam.above(middle_of(t))))
+    if t["base"] > 0.3:
+        bits.append("%.1f m above the ground" % t["base"])
+    return "%s: %s." % (name, ", ".join(bits))
+
+
+def thing_lines(stage, cam, keys, was=None):
+    """Those things at one moment. With was, only what is different from then."""
+    out = []
+    for k in keys:
+        t = stage.things.get(k)
+        if was and k in was.things and not t:
+            out.append("- The %s is gone." % was.things[k]["label"])
+        elif t and (not was or (was.things.get(k) != t and (k in was.things or shows(cam, t)))):       # what comes in outside the picture is told when it can be seen
+            out.append("- " + thing_words(cam, t, " appears" if was and k not in was.things else "", not was or k not in was.things))
+    return out
+
+
 def place_words(scene, cam, st):
     """What somebody is on, under, in or next to, apart from what their pose already names."""
     found, floor = {}, scene.things[st["on"]]["base"] if st["on"] else 0.0
     for k, t in scene.shown(cam).items():
         top, here = t["base"] + t["height"], inside(t, st["at"])
-        if k == st["on"] or gap_to(t, st["at"]) >= 0.9 or (st["on"] and here and top < 0.15):       # not the rug under the bed
+        if k == st["on"] or gap_to(t, st["at"]) >= 0.9 or (st["on"] and here and top < 0.15) or (not here and t["base"] > floor + st["lift"] + 2):       # not the rug under the bed, nor the windows a floor higher up
             continue
-        word = "next to" if not here else "on" if top <= floor + 0.05 else "under" if t["base"] > floor + 0.5 or (t["solid"] and st["ground"] == "") else "in" if not t["solid"] else "next to"
+        word = "above" if floor + st["lift"] > top + 0.2 else "next to" if not here else "on" if top <= floor + 0.05 else "under" if t["base"] > floor + 0.5 or (t["solid"] and st["ground"] == "") else "in" if not t["solid"] else "next to"
         found.setdefault(word, []).append("the " + t["label"])
-    return ["%s %s." % (word[0].upper() + word[1:], " and ".join(found[word][:2])) for word in ("on", "under", "in", "next to") if word in found]
+    return ["%s %s." % (word[0].upper() + word[1:], " and ".join(found[word][:2])) for word in ("above", "on", "under", "in", "next to") if word in found]
 
 
 def arrow_words(scene, cam, who, st):
@@ -1344,39 +1584,62 @@ def target_name(scene, key):
 def prompt(scene, i):
     """The text for one clip."""
     c, pose = scene.clips[i], extra("floormarks_pose")
-    before = scene.clips[i - 1] if i else None
+    before, props = scene.clips[i - 1] if i else None, told(c)
     still = holds_still(c)
     out = ["%g seconds, %s frame. %s" % (c.seconds, scene.ratio, "The camera does not move." if still else "The camera moves from the opening view to the final view."),
            "Left and right mean the left and right of the picture, not of the person."] + (["Place: %s." % scene.name if ": " not in scene.name else scene.name + "."] if scene.name else [])
     out += ["", "OPENING FRAME"]
-    out += ["- " + describe(scene, c.cam_start, w, s, pose, c.start) for w, s in c.start.items()] or ["- Nobody is in frame yet."]
-    out += depth_order(scene, c.cam_start, c.start) + things_line(scene, c.cam_start)
+    out += ["- " + describe(c.first, c.cam_start, w, s, pose, c.start) for w, s in c.start.items()] or ["- Nobody is in frame yet." if any(st for _, st in c.keys) else "- Nobody is in the picture in this clip."]
+    out += thing_lines(c.first, c.cam_start, props)
+    known_by_now = fixed(c.first, c.cam_start, props)
+    out += depth_order(c.first, c.cam_start, c.start) + things_line(known_by_now)
+    known_by_now = set(known_by_now) | set(props)
     late = [w for w in c.end if w not in c.start]
     out += ["- %s is not here yet and comes in during the clip." % scene.people[w]["name"] for w in late]
     calm = all(same_states(c.start, st) for _, st in c.keys)
     if steered(c):
         out += camera_words(scene, c)
     out += ["", "WHAT HAPPENS", c.action or ("Nobody changes place, direction or pose." if calm else "They move from the opening frame%s to the final frame." % (", through the moments below," if len(c.keys) > 2 else ""))]
-    loose = steered(c) and not getattr(scene, "exact", False)      # a video model moves people better when it is only told where they begin and end
+    crowd = any(st for _, st in c.keys)
+    loose = (steered(c) or rolls(c)) and not getattr(scene, "exact", False)      # a video model moves people better when it is only told where they begin and end
     if loose:
-        out.append("Between the opening frame and the final frame the movement of the people is yours: natural and forceful, with real weight, momentum and impact. Nobody holds a pose.")
-    for t, st in [] if loose else c.keys[1:-1]:
-        out += ["At %g seconds:" % t] + ["- " + describe(scene, c.cam_start if still else blend(scene, c, t), w, s, pose, st) for w, s in st.items()]
+        out.append("Between the opening frame and the final frame the movement%s is yours: natural and forceful, with real weight, momentum and impact.%s" % ((" of the people", " Nobody holds a pose.") if crowd else ("", "")))
+    for (t, st), (_, stage), (_, was), (_, old) in zip(c.keys[1:-1], c.stages[1:-1], c.stages, c.keys):
+        cam = c.cam_start if still else blend(scene, c, t)
+        lines = ([by_then(stage, cam, w, s, st) for w, s in st.items() if w not in old or old[w]["pose"] != s["pose"] or math.dist(old[w]["at"], s["at"]) > 0.3] if loose else
+                 ["- " + describe(stage, cam, w, s, pose, st) for w, s in st.items()]) + (thing_lines(stage, cam, props, was) if stage is not was else [])
+        if not still:           # the camera has come round to things that were not in the picture before
+            new = fixed(stage, cam, known_by_now)
+            known_by_now |= set(new)
+            lines += things_line(new, False)
+        out += ["At %g seconds:" % t] + lines if lines or not loose else []
     out += ["", "FINAL FRAME"]
-    out += ["- " + describe(scene, c.cam_end, w, s, pose, c.end) for w, s in c.end.items()]
+    out += ["- " + describe(c.last, c.cam_end, w, s, pose, c.end) for w, s in c.end.items()] + thing_lines(c.last, c.cam_end, props)
     out += ["- %s has left and is not in the picture." % scene.people[w]["name"] for w in c.start if w not in c.end]
-    out += depth_order(scene, c.cam_end, c.end)
+    out += depth_order(c.last, c.cam_end, c.end) + ([] if still else things_line(fixed(c.last, c.cam_end, known_by_now), False))
     keep = [scene.people[w]["name"] for w in c.start if w in c.carried and not scene.gap(before, c, w)]
+    same = ["the " + c.first.things[k]["label"] for k in props if before and k in c.first.things and before.after.things.get(k) == c.first.things[k]]
     if before and keep and not c.jump:
         out += ["", "KEEP", "- In the opening frame, %s: same place, direction and pose as in the last frame of the clip before this one." % listed(keep)]
         if not before.cam_end.same_as(c.cam_start):
             out.append("- Only the camera angle is new. Nobody has moved or turned since that frame." if len(keep) == len(c.start) else
                        "- The camera angle is new, but %s not moved or turned since that frame." % ("they have" if len(keep) > 1 else keep[0] + " has"))
-    out += ["", "PLAN PICTURE", "- If a plan picture is attached: %s. Follow it for place, direction, pose and camera angle only. Do not copy its colours, surfaces or plain look."
-            % listed(["the %s figure is %s" % (colour_name(scene.people[w]["color"]), scene.people[w]["name"]) for w in scene.people if w in c.start or w in c.end] or ["nobody is in it"])]
-    if steered(c):
-        out.append("- If a guide video is attached: it is the empty set, filmed with the camera move to use. Follow its camera move and timing exactly, and put the people into it. Do not copy its look." if loose else
-                   "- If a guide video of the plan is attached: follow its camera move, its timing and the places and poses of the people in every moment. Do not copy its look.")
+    if same and not c.jump:
+        out += ([] if keep else ["", "KEEP"]) + ["- In the opening frame, %s: same place, direction and condition as in the last frame of the clip before this one." % listed(same)]
+    out += ["", "PLAN PICTURE", "- If a plan picture is attached: %s. Follow it for place, direction, pose and camera angle only. Do not copy its colours, surfaces or plain look: it is a rough model, and in the film everything has its real shape, material and detail."
+            % listed(["the %s figure is %s" % (colour_name(scene.people[w]["color"]), scene.people[w]["name"]) for w in scene.people if w in c.start or w in c.end] + ["the plain %s %s stands for the %s" % (" or ".join(dict.fromkeys(colour_name(stage.things[k]["color"]) for _, stage in c.stages if k in stage.things)), scene.props[k]["form"], scene.props[k]["label"]) for k in props if any(k in stage.things for _, stage in c.stages)] or ["nobody is in it"])]
+    turns = ["at %g seconds the %s turn%s %s, which stands for this: %s" % (t, n["label"], "" if n["label"].endswith("s") else "s", colour_name(n["color"]), n["now"] or "see above")
+             for (_, was), (t, stage) in zip(c.stages, c.stages[1:]) for m, n in ((was.things.get(k), stage.things.get(k)) for k in props) if m and n and m["color"] != n["color"]]
+    bare = ["to the %s at %g seconds" % (n["label"], t)
+            for (_, was), (t, stage) in zip(c.stages, c.stages[1:]) for m, n in ((was.things.get(k), stage.things.get(k)) for k in props) if m and n and n["now"] != m["now"] and dict(m, now="") == dict(n, now="")]
+    if steered(c) or rolls(c):
+        out.append("- If a guide video of the plan is attached: follow its camera move, its timing and the places and poses of the people in every moment. Do not copy its look." if not loose else
+                   "- If a guide video is attached: it is the empty set, filmed with the camera move to use. Follow its camera move and timing exactly%s. Do not copy its look." % (", and put the people into it" if crowd else "") if not rolls(c) else
+                   "- If a guide video is attached: it is the set%s, filmed with the camera to use. In it, %s.%s Follow its camera, those places and the timing exactly%s. Do not copy its look."
+                   % (" without the people" if crowd else "", listed(["the %s %s marks the %s at every moment" % (colour_name(scene.props[k]["color"]), scene.props[k]["form"], scene.props[k]["label"]) for k in props if goes(c, k)] + turns or ["nothing moves"]),
+                      " Not drawn in it, so take it from the text: what happens %s." % listed(bare) if bare else "", ", and put the people into it" if crowd else ""))
+    if before and not c.jump and not before.cam_end.same_as(c.cam_start):       # some models end the clip on such a picture
+        out.append("- If the last frame of the clip before is attached: take from it only how the place, the things, the light and the clothes look. It was seen by the old camera, and this clip never shows that view.")
     cast = [p for w, p in scene.people.items() if any(w in st for _, st in c.keys) and (p["keep"] or p["voice"] or p["pictures"])]
     if cast:
         out += ["", "CHARACTERS"]
@@ -1388,9 +1651,14 @@ def prompt(scene, i):
 
 def short(scene, i):
     """The same in a few lines, for video tools with a small text limit."""
-    c, name = scene.clips[i], lambda w: scene.people[w]["name"]
+    c, name, props = scene.clips[i], lambda w: scene.people[w]["name"], told(scene.clips[i])
 
-    def one(cam, who, st, crowd):
+    def prop(stage, cam):
+        rows = [(stage.things[k], cam.frame(middle_of(stage.things[k]))) for k in props if k in stage.things and shows(cam, stage.things[k])]
+        return ["%s%s %s%s" % (t["label"], " (%s)" % t["now"] if t["now"] else "", across(p[0]) if in_frame(p) else "at the edge",
+                               ", front " + toward_words(cam.view_angle(middle_of(t), t["turn"]), cam.above(middle_of(t))) if t["form"] == "car" else "") for t, p in rows]
+
+    def one(scene, cam, who, st, crowd):
         v, on = look(scene, cam, who, st, crowd), scene.things.get(st["on"])
         part = v.glimpse()
         if not part:
@@ -1404,9 +1672,11 @@ def short(scene, i):
     out = [scene.name[0].upper() + scene.name[1:] + "."] if scene.name else []
     out += ["Camera %s. Left and right are those of the picture." % ("fixed" if still else "moves")]
     out += [" ".join(k[2:] for k in camera_words(scene, c)[2:])] if steered(c) else []
-    out += ["Opens with: %s." % "; ".join(one(c.cam_start, w, s, c.start) for w, s in c.start.items())] if c.start else []
+    opens = [one(c.first, c.cam_start, w, s, c.start) for w, s in c.start.items()] + prop(c.first, c.cam_start)
+    out += ["Opens with: %s." % "; ".join(opens)] if opens else []
     out += [c.action] if c.action else []
-    out += ["Ends with: %s." % "; ".join([one(c.cam_end, w, c.end[w], c.end) for w in moved] + (["%s unchanged" % listed(same)] if same else []))] if c.end else []
+    closes = [one(c.last, c.cam_end, w, c.end[w], c.end) for w in moved] + (["%s unchanged" % listed(same)] if same else []) + (prop(c.last, c.cam_end) if not still or rolls(c) else [])
+    out += ["Ends with: %s." % "; ".join(closes)] if closes else []
     return "\n".join(out) + "\n"
 
 
@@ -1427,6 +1697,58 @@ def colour_name(c):
 def ease(k):
     """People and what follows them start and stop gently."""
     return k * k * (3 - 2 * k)
+
+
+def glide(track, t):
+    """A smooth way through (time, value) pairs that never swings past them. What drives in at speed keeps it, and what stands still from one moment to the next stands still."""
+    if len(track) == 1 or t <= track[0][0]:
+        return track[0][1]
+    if t >= track[-1][0]:
+        return track[-1][1]
+    step = [(q[0] - p[0], (q[1] - p[1]) / (q[0] - p[0])) for p, q in zip(track, track[1:])]
+
+    def slope(n):
+        if len(step) == 1:
+            return step[0][1]
+        if 0 < n < len(step):
+            (h, d), (h1, d1) = step[n - 1], step[n]
+            return 3 * (h + h1) / ((2 * h1 + h) / d + (h1 + 2 * h) / d1) if d * d1 > 0 else 0.0
+        (h, d), (h1, d1) = (step[0], step[1]) if n == 0 else (step[-1], step[-2])
+        v = ((2 * h + h1) * d - h * d1) / (h + h1)
+        return 0.0 if v * d <= 0 else 3 * d if d * d1 <= 0 and abs(v) > 3 * abs(d) else v
+    i = max(n for n in range(len(step)) if track[n][0] <= t)
+    h, k = step[i][0], (t - track[i][0]) / step[i][0]
+    return track[i][1] * (1 + 2 * k) * (1 - k) ** 2 + track[i + 1][1] * k * k * (3 - 2 * k) + h * (slope(i) * k * (1 - k) ** 2 - slope(i + 1) * k * k * (1 - k))
+
+
+def rolls(c):
+    """Does any thing move, change, come or go during the clip?"""
+    return any(stage is not c.first for _, stage in c.stages)
+
+
+def scene_at(scene, c, t):
+    """The scene part-way through a clip, with everything that moves where it is at that second."""
+    if not rolls(c):
+        return c.first
+    i, here = max(n for n in range(len(c.stages)) if c.stages[n][0] <= t + 1e-9), {}
+    for key, now in c.stages[i][1].things.items():
+        a, b = i, i
+        while a > 0 and key in c.stages[a - 1][1].things:
+            a -= 1
+        while b < len(c.stages) - 1 and key in c.stages[b + 1][1].things:
+            b += 1
+        run = [(when, stage.things[key]) for when, stage in c.stages[a:b + 1]]
+        if all(k == now for _, k in run):
+            here[key] = now
+            continue
+        turns = [run[0][1]["turn"]]
+        for (_, p), (_, q) in zip(run, run[1:]):        # as written up to half a circle, else the short way
+            turns.append(turns[-1] + (q["turn"] - p["turn"] if abs(q["turn"] - p["turn"]) <= 180 else wrap(q["turn"] - p["turn"])))
+        way = lambda pick: glide([(when, pick(k)) for when, k in run], t)
+        high = way(lambda k: k["height"])
+        here[key] = dict(now, at=(way(lambda k: k["at"][0]), way(lambda k: k["at"][1])), size=(way(lambda k: k["size"][0]), way(lambda k: k["size"][1])), base=way(lambda k: k["base"]),
+                         height=high, seat=high if now["seat"] >= now["height"] else min(now["seat"], high), turn=glide([(when, k) for (when, _), k in zip(run, turns)], t))
+    return c.first.then(here)
 
 
 def travels(c):
@@ -1456,6 +1778,9 @@ def blend(scene, c, t):
     if c.follow and c.follow in x and c.follow in y:        # aimed at a person by name: stay on them
         spots = [st[c.follow]["at"] + (aim[2] if "aim_up" in c.cam_raw else scene.level(c.follow, st[c.follow], 0.7),) for st in (x, y)]
         aim = mix(spots[0], spots[1], ease((t - t0) / (t1 - t0)))
+    if c.tracks:                            # aimed at a car by name: stay on it
+        car = scene_at(scene, c, t).things.get(c.tracks)
+        aim = car["at"] + (aim[2],) if car else aim
     at, flat = mix(a.at, b.at, k), math.hypot(a.f[0], a.f[1])
     if turn:                                # in a circle round what it aims at
         (dx, dy), far = (a.at[0] - a.aim[0], a.at[1] - a.aim[1]), math.dist(b.at, b.aim[:2])
@@ -1472,15 +1797,18 @@ def camera_words(scene, c):
     out = ["", "CAMERA MOVE", "- One unbroken shot, no cuts."]
     for (t0, a, _), (t1, b, turn) in zip(c.path, c.path[1:]):
         near, far, bits = math.dist(a.at, a.aim[:2]), math.dist(b.at, b.aim[:2]), []
+        along = math.dist(a.aim[:2], b.aim[:2]) > 0.5       # it films something that moves, and goes with it
         if turn:
             bits.append("circles %d degrees round the action, travelling to its own %s" % (round(abs(turn)), "right" if turn > 0 else "left"))
         elif math.dist(a.at, b.at) > 0.15:
             go = tuple(q - p for p, q in zip(a.at, b.at))
-            right = go[0] * a.r[0] + go[1] * a.r[1]
-            if abs(right) > 0.3:
-                bits.append("travels %.1f m to its own %s" % (abs(right), side(right)))
+            right, ahead = go[0] * a.r[0] + go[1] * a.r[1], (go[0] * a.f[0] + go[1] * a.f[1]) / math.hypot(a.f[0], a.f[1])
+            ways = (["%.1f m %s" % (abs(ahead), "forward" if ahead > 0 else "backward")] if along and abs(ahead) > 0.3 else []) + (["%.1f m to its own %s" % (abs(right), side(right))] if abs(right) > 0.3 else [])
+            if ways:
+                bits.append("travels " + " and ".join(ways))
         if abs(far - near) > 0.25:
-            bits.append("moves %s, from %.1f to %.1f m" % ("closer" if far < near else "back", near, far))
+            bits.append("lets the distance to what it films %s from %.1f to %.1f m" % ("shrink" if far < near else "grow", near, far) if along and not turn else
+                        "moves %s, from %.1f to %.1f m" % ("closer" if far < near else "back", near, far))
         if abs(b.up - a.up) > 0.15:
             bits.append("%s from %.1f to %.1f m above the floor" % ("rises" if b.up > a.up else "sinks", a.up, b.up))
         if abs(b.lens - a.lens) > 3:
@@ -1494,7 +1822,7 @@ def camera_words(scene, c):
 def same_states(a, b):
     return set(a) == set(b) and all(math.dist(a[k]["at"], b[k]["at"]) < 0.05 and abs(wrap(a[k]["facing"] - b[k]["facing"])) < 3
                                     and a[k]["pose"] == b[k]["pose"] and a[k]["arrows"] == b[k]["arrows"]
-                                    and a[k]["on"] == b[k]["on"] and abs(a[k]["lift"] - b[k]["lift"]) < 0.05 for k in a)
+                                    and a[k]["on"] == b[k]["on"] and a[k].get("now", "") == b[k].get("now", "") and abs(a[k]["lift"] - b[k]["lift"]) < 0.05 for k in a)
 
 
 def depth_order(scene, cam, states):
@@ -1504,23 +1832,30 @@ def depth_order(scene, cam, states):
     return ["- Nearest to the camera first: %s." % ", ".join(n for _, n in rows)]
 
 
-def things_line(scene, cam):
-    rows = []
-    for t in scene.shown(cam).values():
-        p = cam.frame(t["at"] + (t["base"] + t["height"] / 2,))
+def fixed(scene, cam, but=()):
+    """The things in the picture that neither move nor change, each with its words. but names the ones that have been told."""
+    rows = {}
+    for key, t in scene.shown(cam).items():
+        if key in but:
+            continue
+        p, name = cam.frame(t["at"] + (t["base"] + t["height"] / 2,)), t["label"] + (" (%s)" % t["look"] if t["look"] else "")
         if p and 0 <= p[0] <= 1 and -0.2 <= p[1] <= 1.2:
-            rows.append("%s %s, %.1f m away" % (t["label"], across(p[0]), p[2]))
+            rows[key] = "%s %s, %.1f m away" % (name, across(p[0]), p[2])
         elif any(in_frame(cam.frame(q + (t["base"] + t["height"] * k,))) for q in corners(t) for k in (0, 0.5, 1)):
-            rows.append("%s partly in the picture, at the %s edge" % (t["label"], side(cam.local(t["at"] + (0,))[0])))
-    return ["- Fixed things: %s." % "; ".join(rows)] if rows else []
+            rows[key] = "%s partly in the picture, at the %s edge" % (name, side(cam.local(t["at"] + (0,))[0]))
+    return rows
+
+
+def things_line(rows, first=True):
+    return ["- %s: %s." % ("Fixed things" if first else "In view by now", "; ".join(rows.values()))] if rows else []
 
 
 def numbers(scene, i):
     """The same facts as numbers, for tools that take them."""
     c, pose = scene.clips[i], extra("floormarks_pose")
-    before = scene.clips[i - 1] if i else None
+    before, props = scene.clips[i - 1] if i else None, told(scene.clips[i])
 
-    def moment(cam, states):
+    def moment(scene, cam, states):
         rows = {}
         for who, st in states.items():
             spot, v = scene.middle(who, st), look(scene, cam, who, st, states)
@@ -1534,15 +1869,24 @@ def numbers(scene, i):
             rows[who] = row
         return rows
     cam = lambda k: {"at": [round(v, 3) for v in k.pos], "aim": [round(v, 3) for v in k.aim], "lens": k.lens}
-    return {"clip": c.id, "seconds": c.seconds, "frame": list(scene.size),
+    out = {"clip": c.id, "seconds": c.seconds, "frame": list(scene.size),
             "about": "Picture positions run from 0,0 (top left) to 1,1. floor_spot is the floor under the hips. facing_in_picture: 0 faces the camera, 90 faces frame right, "
                      "-90 frame left, 180 away; in a shot from above 0 is the bottom of the picture and 180 the top. visible is the share of the body that can be seen, 0 to 1. "
                      "On the map, facing 0 is up the map and 90 is right. arrows_in_picture are [frame right, frame up, toward the camera]. "
                      "joints_in_picture are [x, y, metres from the camera].",
             "same_camera_as_last_clip": bool(before and before.cam_end.same_as(c.cam_start)),
             "camera": {"start": cam(c.cam_start), "end": cam(c.cam_end)},
-            "start": moment(c.cam_start, c.start), "end": moment(c.cam_end, c.end),
-            "beats": [dict(t=t, people=moment(blend(scene, c, t), st)) for t, st in c.keys[1:-1]]}
+            "start": moment(c.first, c.cam_start, c.start), "end": moment(c.last, c.cam_end, c.end),
+            "beats": [dict(t=t, people=moment(stage, blend(scene, c, t), st)) for (t, st), (_, stage) in zip(c.keys[1:-1], c.stages[1:-1])]}
+    if props:
+        out["things"] = [dict(t=t, **{k: thing_state(stage.things[k]) for k in props if k in stage.things}) for t, stage in c.stages]
+    return out
+
+
+def thing_state(t):
+    """Where a thing is and how it is, as in the scene file."""
+    return dict({"at": [round(k, 3) for k in t["at"]], "turn": round(t["turn"], 1), "base": round(t["base"], 3), "size": [round(k, 3) for k in t["size"]], "height": round(t["height"], 3)},
+                **({"now": t["now"]} if t["now"] else {}))
 
 
 # ---------------------------------------------------------------- drawing
@@ -1729,6 +2073,11 @@ def label_for(scene, who):
 def draw_map(scene, c):
     """Top view: a circle and an arrow for each person. White is the start, solid is the end."""
     xs, ys = [0, scene.width], [0, scene.depth]
+    scene, was, moving = c.last, c.first.things, [k for k in c.first.props if goes(c, k)]
+    ways = {key: [stage.things[key]["at"] for stage in (scene_at(scene, c, c.seconds * i / 48) for i in range(49)) if key in stage.things] for key in moving}
+    for t in [t for k in moving for t in (was.get(k), scene.things.get(k)) if t]:
+        xs += [q[0] for q in corners(t)]
+        ys += [q[1] for q in corners(t)]
     way = [blend(scene, c, c.seconds * i / 48).at for i in range(49)] if steered(c) else []
     for spot in [c.cam_start.at, c.cam_end.at] + way:
         xs.append(spot[0])
@@ -1762,13 +2111,19 @@ def draw_map(scene, c):
             cv.line(at(cam.at), at(p), 1.5, (70, 130, 220), 0.6 * a)
     for p, q in zip(way, way[1:]):
         cv.line(at(p), at(q), 2.5, (35, 75, 150), 0.8, dash=7)
-    for t in scene.things.values():
+    for key in moving:
+        for p, q in zip(ways[key], ways[key][1:]):
+            cv.line(at(p), at(q), 3, scene.props[key]["color"], 0.8, dash=9)
+    for t, ghost in [(was[key], True) for key in moving if key in was] + [(t, False) for t in scene.things.values()]:
         pts = [at(p) for p in corners(t)]
-        cv.poly(pts, shade(t["color"], 1.45))
-        for b in pieces(t)[1:]:
+        cv.poly(pts, (255, 255, 255) if ghost else shade(t["color"], 1.45))
+        for b in [b for b in pieces(t)[1:] if not ghost]:
             cv.poly([at(p) for p in corners(b)], shade(t["color"], 0.9))
         for p, q in zip(pts, pts[1:] + pts[:1]):
             cv.line(p, q, 2, shade(t["color"], 0.75), caps=True)
+        if t["form"] == "car":          # an arrow out of its front
+            (x, y), d = t["at"], heading(t["turn"])
+            cv.arrow(at((x + d[0] * t["size"][1] * 0.42, y + d[1] * t["size"][1] * 0.42)), at((x + d[0] * t["size"][1] * 0.78, y + d[1] * t["size"][1] * 0.78)), 5, shade(t["color"], 0.75), inside=(255, 255, 255) if ghost else None)
     r, full = min(max(0.24 * k, 13), 34), []
     for who in [w for w in scene.people if any(w in st for _, st in c.keys)]:
         colour = scene.people[who]["color"]
@@ -1839,6 +2194,9 @@ def mark(cv, at, scene, who, s, r, colour, solid):
         cv.circle(x, y, r, shade(colour, 0.7))
         cv.circle(x, y, r - 3, colour if solid else (255, 255, 255))
     return [(p[0] - n, p[1] - n, p[0] + n, p[1] + n) for p, n in [(p, size) for p in dots] + ([] if turn is not None else [((x, y), r)])]
+
+
+GLASS, LAMPS = (62, 74, 88), {1: (255, 246, 205), -1: (196, 28, 28)}
 
 
 class View:
@@ -1941,16 +2299,34 @@ class View:
                 self.ball(spot, r * 0.13, (20, 22, 26))
 
     def thing(self, t):
+        part = t.get("part")
+        if part == "body":
+            return self.car(t)
         base, z = corners(t), t["base"]
-        top = z + t["height"]
-        faces = [[p + (z,) for p in base], [p + (top,) for p in base]]
-        faces += [[base[i] + (z,), base[(i + 1) % 4] + (z,), base[(i + 1) % 4] + (top,), base[i] + (top,)] for i in range(4)]
+        top, lid = z + t["height"], corners(dict(t, **t["roof"])) if part == "cabin" else base
+        faces = [[p + (z,) for p in base], [p + (top,) for p in lid]]
+        faces += [[base[i] + (z,), base[(i + 1) % 4] + (z,), lid[(i + 1) % 4] + (top,), lid[i] + (top,)] for i in range(4)]
         middle = t["at"] + ((z + top) / 2,)
         for i, f in enumerate(faces):
             c = tuple(sum(p[k] for p in f) / 4 for k in range(3))
             out = tuple(c[k] - middle[k] for k in range(3))
             if sum(out[k] * (self.cam.pos[k] - c[k]) for k in range(3)) > 0:
-                self.poly3(f, shade(t["color"], (0.6, 1.35, 0.92, 1.1, 0.92, 1.1)[i]))
+                self.poly3(f, shade(GLASS if part == "cabin" and i != 1 and (t["kind"] != "van" or i == 4) else t["color"], (0.6, 1.35, 0.92, 1.1, 0.92, 1.1)[i]))
+
+    def car(self, t):
+        """The body of a car on its wheels. Pale lamps are in front and red ones behind, so front and back can never be confused."""
+        (w, d), h, z, (s, c) = t["size"], t["height"], t["base"], heading(t["turn"])
+        at = lambda x, y, up: (t["at"][0] + x * c + y * s, t["at"][1] - x * s + y * c, z + up)
+        self.thing(dict(t, base=z + 0.22 * h, height=0.78 * h, part=None))
+        eye = own_axes(t, self.cam.pos)
+        for k in (1, -1):
+            if k * eye[0] > w / 2:
+                for y in (0.31 * d, -0.31 * d):
+                    for r, colour in ((0.36 * h, (30, 33, 38)), (0.18 * h, (150, 156, 164))):
+                        self.poly3([at(k * (w / 2 + 0.01), y + r * math.cos(a), 0.36 * h + r * math.sin(a)) for a in (i * math.pi / 8 for i in range(16))], colour)
+            if k * eye[1] > d / 2:
+                for x in (0.33 * w, -0.33 * w):
+                    self.poly3([at(x + m * 0.11 * w, k * (d / 2 + 0.01), n * h) for m, n in ((-1, 0.52), (1, 0.52), (1, 0.74), (-1, 0.74))], LAMPS[k])
 
     def floor_mark(self, who, s, a=1.0):
         """The circle and arrow lying on the floor, in perspective."""
@@ -2108,8 +2484,8 @@ def write_scene(path, data):
     os.replace(path + ".tmp", path)
 
 
-def glance(scene, cam, states):
-    """Everyone's place in the picture on one line."""
+def glance(scene, cam, states, things=()):
+    """Everyone's place in the picture on one line, and the place of these things."""
     out = []
     for who, st in states.items():
         v, name = look(scene, cam, who, st, states), scene.people[who]["name"]
@@ -2121,13 +2497,17 @@ def glance(scene, cam, states):
         else:
             words = v.words()
             out.append(", ".join(["%s %d%%" % (name, round(100 * v.x)), turned_words(scene, cam, who, st)] + ([] if words.startswith("whole") else [words])))
+    for t in [scene.things[k] for k in things if k in scene.things]:
+        p = cam.frame(middle_of(t))
+        out.append("%s %s%s" % (t["label"], "%d%%" % round(100 * p[0]) if in_frame(p) else "at the edge" if shows(cam, t) else "not in the picture",
+                                ", front %s" % toward_words(cam.view_angle(middle_of(t), t["turn"]), cam.above(middle_of(t))) if t["form"] == "car" and shows(cam, t) else ""))
     return "; ".join(out) or "nobody"
 
 
 def report(scene):
     print("Who is where, from 0% (left edge of the picture) to 100% (right edge):")
     for c in scene.clips:
-        first, last = glance(scene, c.cam_start, c.start), glance(scene, c.cam_end, c.end)
+        first, last = glance(c.first, c.cam_start, c.start, told(c)), glance(c.last, c.cam_end, c.end, told(c))
         print("  clip %s starts with %s.%s" % (c.id, first, "" if last == first else "\n  %s ends with   %s." % (" " * len("clip " + c.id), last)))
     found = scene.check()
     for level, clip, text in found:
@@ -2206,11 +2586,11 @@ def pack_clip(job):
     os.makedirs(folder, exist_ok=True)
     tidy(folder)
     draw_map(scene, c).save(os.path.join(folder, "map.png"))
-    for word, cam, st in (("start", c.cam_start, c.start), ("end", c.cam_end, c.end)):
+    for word, stage, cam, st in (("start", c.first, c.cam_start, c.start), ("end", c.last, c.cam_end, c.end)):
         if body:
-            body.still(scene, cam, st, os.path.join(folder, word), a)
+            body.still(stage, cam, st, os.path.join(folder, word), a)
         else:
-            draw_view(scene, cam, st).save(os.path.join(folder, word + ".png"))
+            draw_view(stage, cam, st).save(os.path.join(folder, word + ".png"))
     if body:
         body.extras(scene, c, folder, a)
     for name, text in (("prompt.txt", prompt(scene, i)), ("prompt_short.txt", short(scene, i))):
@@ -2384,7 +2764,7 @@ def cmd_seen(a):
     elif a.gone:
         seen[a.who] = None
     else:
-        new, old = spotted(scene, c, a), dict(seen.get(a.who) or {})        # a second look at the same frame adds to the first
+        new, old = spotted(c.last, c, a), dict(seen.get(a.who) or {})        # a second look at the same frame adds to the first
         if new.get("pose", c.leaves.get(a.who, {}).get("pose")) != c.leaves.get(a.who, {}).get("pose"):
             old = {k: v for k, v in old.items() if k not in ("arrows", "look", "lift")}
         if "facing" in new:

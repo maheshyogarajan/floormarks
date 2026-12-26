@@ -15,7 +15,7 @@ For places and directions alone, floormarks-light is enough. For full bodies and
 
 `FM` below means `python3 <folder of this skill>/scripts/floormarks.py` (on Windows `python` or `py` instead of `python3`).
 
-1. **Write the scene file.** `FM new scene.json` makes a working example. Read [references/scene-file.md](references/scene-file.md), then replace the example with the user's story: the place, the few fixed things that show where people are, the people, and the clips in order. Add arrows as described below.
+1. **Write the scene file.** `FM new scene.json` makes a working example. Read [references/scene-file.md](references/scene-file.md), then replace the example with the user's story: the place, the few fixed things that show where people are, the people, and the clips in order. Add arrows as described below. Cars and other things can move, fall or change too: name them in `start`, `beats` and `end`, like people. Give people, and things close to the camera, a `look`.
 2. **Check it.** `FM check scene.json` first says who is where in the picture at the start and end of each clip. Compare that with the story. Then it lists:
    - `JUMP`: someone moves, turns, changes pose, swings a limb, appears or vanishes between two clips. Fix the scene file. If the change is meant, add `"jump": "the reason"` to the later clip.
    - `LOOK`: advice, such as somebody hidden behind a table, or the camera crossing to the other side of two people. Fix it, or tell the user why it is fine.
@@ -75,11 +75,14 @@ The same steps are there as MCP tools, if the Floormarks server is connected: `s
 | positions or joints as data | `numbers.json` |
 | text only | `prompt.txt`, or `prompt_short.txt` |
 
+If you also attach the real last frame of the clip before, for the look of the place and the clothes, put it before the plan pictures. When it comes last, some video models end the clip on it.
+
 `start.png` and `end.png` are diagrams. Never use one as the first frame itself: the clip would look like a diagram.
 
 ## Habits that help
 
 - Keep the camera on one side of two people who face each other. If it must cross, let viewers see it move.
 - Use the same `look` words for a person in the whole video. Name what must not change between clips, such as a hood that stays down or a mask that covers the whole face: the plan figures wear none of it.
+- Say fire, smoke, water and crowds in words (`now`, `action`) and draw nothing for them: a video model copies the shape it is shown.
 - Give each person a different `color`. The wording uses it to say which figure is whom.
 - One action for each clip. For more, use `beats` or a second clip.

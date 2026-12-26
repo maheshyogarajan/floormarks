@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import ROOT, load, text
+from helpers import EXAMPLES, ROOT, load, text
 
 fm = load("floormarks-light")
 SKILLS = ("floormarks-light", "floormarks-mid", "floormarks-full")
@@ -39,7 +39,7 @@ class SkillTests(unittest.TestCase):
             for key in re.findall(r'"(\w+)"', keys):
                 if key not in ("floormarks", "seen"):
                     self.assertRegex(guide, r"[`.\"]%s[`\"]" % key)
-        for word in list(fm.POSES) + list(fm.ARROWS):
+        for word in list(fm.POSES) + list(fm.ARROWS) + list(fm.SHOTS) + list(fm.FORMS):
             self.assertIn("`%s`" % word, guide)
 
     def test_examples_in_the_instructions_work(self):
@@ -53,6 +53,10 @@ class SkillTests(unittest.TestCase):
                     whole["things"]["door"] = {"at": [4.9, 1]}
                     if "people" in data:
                         whole["people"].update(data["people"])
+                    elif "things" in data:
+                        whole["things"].update(data["things"])
+                        clip = whole["clips"][0]
+                        whole["clips"] = [dict(clip, beats=data.get("beats", []), end=data.get("end", {}), start=dict(clip["start"], **data.get("start", {})))]
                     elif "end" in data or "beats" in data:
                         whole["clips"] = [dict(whole["clips"][0], **data)]
                     else:
@@ -61,8 +65,8 @@ class SkillTests(unittest.TestCase):
                 fm.Scene(data)
 
     def test_examples_have_no_jumps(self):
-        for name in os.listdir(os.path.join(ROOT, "examples")):
-            self.assertEqual([t for kind, _, t in fm.Scene(json.loads(text("examples", name))).check() if "has arrows. They are used in the mid" not in t], [], name)
+        for name in EXAMPLES:
+            self.assertEqual([t for kind, _, t in fm.load(os.path.join(ROOT, "examples", name))[1].check() if "has arrows. They are used in the mid" not in t], [], name)
 
     def test_each_folder_works_alone(self):
         """Copy one skill folder somewhere else, as an installer does, and use it there."""

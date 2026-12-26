@@ -1,0 +1,250 @@
+{
+  "floormarks": 1,
+  "place": {
+    "name": "Old factory yard at night",
+    "look": "photorealistic live-action film, deep night, black sky, light rain, wet asphalt with puddles, abandoned six-storey brick factory with rows of dark windows, a few street lamps, cold blue light",
+    "width": 20,
+    "depth": 27
+  },
+  "frame": "16:9",
+  "things": {
+    "factory": {
+      "at": [10, 24],
+      "size": [17, 6],
+      "height": 19,
+      "color": "#7a4b3a",
+      "label": "six-storey brick factory"
+    },
+    "floor_2": {
+      "at": [10, 20.95],
+      "size": [15, 0.12],
+      "base": 3.5,
+      "height": 1.8,
+      "color": "#3b4654",
+      "label": "second-floor windows",
+      "solid": false
+    },
+    "floor_3": {
+      "at": [10, 20.95],
+      "size": [15, 0.12],
+      "base": 6.5,
+      "height": 1.8,
+      "color": "#3b4654",
+      "label": "third-floor windows",
+      "solid": false
+    },
+    "floor_4": {
+      "at": [10, 20.95],
+      "size": [15, 0.12],
+      "base": 9.5,
+      "height": 1.8,
+      "color": "#3b4654",
+      "label": "fourth-floor windows",
+      "solid": false
+    },
+    "floor_5": {
+      "at": [10, 20.95],
+      "size": [15, 0.12],
+      "base": 12.5,
+      "height": 1.8,
+      "color": "#3b4654",
+      "label": "fifth-floor windows",
+      "solid": false
+    },
+    "door": {
+      "at": [10, 20.95],
+      "size": [1.6, 0.12],
+      "height": 2.4,
+      "color": "#c9a227",
+      "label": "yellow steel door",
+      "solid": false
+    },
+    "red_car": {
+      "form": "car",
+      "at": [12.1, 4.4],
+      "turn": "east",
+      "color": "#c62828",
+      "label": "parked red car",
+      "look": "ordinary four-door saloon of the 1990s, wet glossy paint with raindrops, chrome trim, worn alloy wheels, dirty sills"
+    },
+    "slab": {
+      "at": [11.7, 4.4],
+      "size": [1.6, 1.3],
+      "base": 9,
+      "height": 0.35,
+      "turn": 25,
+      "color": "#8d8d8d",
+      "label": "burning concrete slab",
+      "solid": false,
+      "look": "broken reinforced concrete with bent steel bars, flames on top"
+    }
+  },
+  "people": {
+    "kira": {
+      "card": "characters/kira.json"
+    }
+  },
+  "clips": [
+    {
+      "id": "1",
+      "seconds": 5,
+      "camera": {
+        "at": [9.3, 15.4],
+        "up": 0.8,
+        "aim": [10.0, 20],
+        "aim_up": 1.9,
+        "lens": 24
+      },
+      "start": {
+        "kira": {
+          "at": [10, 20.0],
+          "facing": "south",
+          "pose": "run"
+        },
+        "slab": null
+      },
+      "action": "Kira bursts out of the yellow door and sprints for her life across the yard, straight toward the camera. Behind her the whole third floor of the factory explodes: windows and brickwork burst outward in a huge rolling fireball. The blast wave lifts her off her feet and hurls her forward through the air, over the parked red car.",
+      "beats": [
+        {
+          "t": 1.8,
+          "kira": {
+            "at": [9.8, 13.6]
+          },
+          "camera": {
+            "at": [8.9, 8.8],
+            "up": 0.8,
+            "aim": [9.8, 13.6],
+            "aim_up": 2.2
+          }
+        },
+        {
+          "t": 3.2,
+          "kira": {
+            "at": [9.6, 8.8]
+          },
+          "floor_3": {
+            "now": "blown out: a gigantic fireball rolls out of them over the yard, with bricks and glass flying"
+          },
+          "camera": {
+            "at": [8.7, 3.2],
+            "up": 0.8,
+            "aim": [9.7, 9.0],
+            "aim_up": 2.5
+          }
+        },
+        {
+          "t": 4.2,
+          "kira": {
+            "at": [9.7, 6.2]
+          },
+          "camera": {
+            "at": [8.7, 0.2],
+            "up": 0.8,
+            "aim": [10.4, 6.4],
+            "aim_up": 2.4
+          }
+        }
+      ],
+      "end": {
+        "kira": {
+          "at": [11.4, 4.2],
+          "pose": "lie_front",
+          "facing": 150,
+          "lift": 1.9,
+          "arrows": {
+            "left_arm": [-0.5, 0.8, 0.1],
+            "right_arm": [0.5, 0.8, 0.2],
+            "legs": [0, -0.9, 0.2]
+          }
+        }
+      },
+      "camera_end": {
+        "at": [9.0, -0.8],
+        "up": 0.8,
+        "aim": [11.1, 5.4],
+        "aim_up": 2.3,
+        "lens": 24
+      }
+    },
+    {
+      "id": "2",
+      "seconds": 5,
+      "camera": {
+        "at": [16.2, -0.9],
+        "up": 0.5,
+        "aim": [12.4, 4.6],
+        "aim_up": 2.2,
+        "lens": 24
+      },
+      "action": "The same second from the side. Lit by the fire, Kira flies over the roof of the red car, hits the wet ground hard and slides. She scrambles back against the side of the car and covers her head. A burning concrete slab smashes down onto the roof of the car, glass bursting everywhere. She staggers to her feet, walks a few steps away and turns to look up at the burning floor.",
+      "beats": [
+        {
+          "t": 0.4,
+          "kira": {
+            "at": [11.8, 2.5],
+            "lift": 1.2
+          }
+        },
+        {
+          "t": 0.8,
+          "kira": {
+            "at": [12.0, 1.7],
+            "lift": 0
+          },
+          "camera": {
+            "at": [16.0, -1.2],
+            "up": 0.5,
+            "aim": [12.2, 4.0],
+            "aim_up": 1.8
+          }
+        },
+        {
+          "t": 1.7,
+          "kira": {
+            "at": [12.4, 2.95],
+            "pose": "crouch",
+            "facing": "south",
+            "arrows": {
+              "left_arm": [0.05, 0.15, 0.5],
+              "right_arm": [-0.05, 0.15, 0.5]
+            }
+          },
+          "slab": {}
+        },
+        {
+          "t": 2.2,
+          "slab": {
+            "base": 1.2
+          },
+          "red_car": {
+            "now": "roof crushed under the slab, windows burst"
+          },
+          "floor_3": {
+            "now": "blown out, tall flames and black smoke pouring out of them"
+          },
+          "camera": {
+            "at": [15.6, -1.9],
+            "up": 0.7,
+            "aim": [12.2, 4.4],
+            "aim_up": 1.9
+          }
+        }
+      ],
+      "end": {
+        "kira": {
+          "at": [11.1, 1.0],
+          "pose": "stand",
+          "facing": "north",
+          "look": "floor_3"
+        }
+      },
+      "camera_end": {
+        "at": [10.3, -3.6],
+        "up": 1.1,
+        "aim": [11.3, 5],
+        "aim_up": 2.7,
+        "lens": 24
+      }
+    }
+  ]
+}

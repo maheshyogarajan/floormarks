@@ -1,0 +1,191 @@
+{
+  "floormarks": 1,
+  "place": {
+    "name": "Container port at night",
+    "look": "photorealistic live-action film, deep night, black sky, light rain, wet concrete road between stacks of shipping containers, tall orange floodlights, cranes far behind, cold blue haze",
+    "width": 70,
+    "depth": 16
+  },
+  "frame": "16:9",
+  "things": {
+    "blue_box": {
+      "at": [16, 11.6],
+      "size": [24, 2.6],
+      "height": 4.6,
+      "color": "#2b5d8c",
+      "label": "row of blue containers"
+    },
+    "green_box": {
+      "at": [47, 11.6],
+      "size": [24, 2.6],
+      "height": 7,
+      "color": "#3d6b4f",
+      "label": "stack of green containers"
+    },
+    "orange_box": {
+      "at": [30, 1.2],
+      "size": [40, 2.4],
+      "height": 2.6,
+      "color": "#b5602a",
+      "label": "low row of orange containers"
+    },
+    "van": {
+      "form": "car",
+      "at": [-6, 7.4],
+      "size": [2.1, 5.6],
+      "height": 2.5,
+      "turn": "east",
+      "color": "#e8e8e8",
+      "label": "white van",
+      "look": "panel van, headlights on, wet dirty white paint, black bumpers"
+    }
+  },
+  "people": {
+    "kira": {
+      "card": "characters/kira.json"
+    }
+  },
+  "clips": [
+    {
+      "id": "1",
+      "seconds": 5,
+      "camera": {
+        "at": [0.6, 7.5],
+        "up": 7.1,
+        "aim": [9.5, 8.8],
+        "aim_up": 4.7,
+        "lens": 24
+      },
+      "start": {
+        "kira": {
+          "at": [8, 11.0],
+          "facing": "east",
+          "pose": "run",
+          "on": "blue_box"
+        }
+      },
+      "action": "Kira sprints along the top of a row of shipping containers, high above the road. On the road below, to her right, a white van races up from behind, headlights blazing, until it is level with her. At the end of the containers she does not slow down: she plants one foot on the edge and leaps out into the air above the road, arms wide.",
+      "beats": [
+        {
+          "t": 1.8,
+          "kira": {
+            "at": [16.2, 11.0]
+          },
+          "van": {
+            "at": [17.0, 7.4]
+          },
+          "camera": {
+            "at": [8.8, 7.4],
+            "up": 7.0,
+            "aim": [17.6, 8.7],
+            "aim_up": 4.3
+          }
+        },
+        {
+          "t": 4.2,
+          "kira": {
+            "at": [27.4, 10.6]
+          },
+          "van": {
+            "at": [29.0, 7.4]
+          },
+          "camera": {
+            "at": [20.2, 7.4],
+            "up": 6.7,
+            "aim": [28.8, 8.5],
+            "aim_up": 4.0
+          }
+        }
+      ],
+      "end": {
+        "kira": {
+          "at": [30.2, 8.2],
+          "on": null,
+          "pose": "run",
+          "lift": 4.4,
+          "facing": 115,
+          "arrows": {
+            "left_arm": [-0.9, 0.2, 0.35],
+            "right_arm": [0.9, 0.2, 0.35]
+          }
+        },
+        "van": {
+          "at": [32.2, 7.4]
+        }
+      },
+      "camera_end": {
+        "at": [23.6, 8.4],
+        "up": 6.5,
+        "aim": [31.2, 7.9],
+        "aim_up": 3.9,
+        "lens": 24
+      }
+    },
+    {
+      "id": "2",
+      "seconds": 5,
+      "camera": {
+        "at": [41.0, 5.2],
+        "up": 0.6,
+        "aim": [32.4, 7.8],
+        "aim_up": 3.2,
+        "lens": 30
+      },
+      "action": "The same second from the road ahead. Kira hangs in the air above the speeding white van, drops, and lands hard in a crouch on its roof, one hand on the metal. The van roars toward the camera and past it. She holds on, turns round on the roof and looks back at the camera as the van drives away with her.",
+      "beats": [
+        {
+          "t": 0.7,
+          "kira": {
+            "at": [35.2, 7.4],
+            "on": "van",
+            "lift": 0,
+            "pose": "crouch",
+            "facing": "east",
+            "arrows": {
+              "left_arm": [-0.2, 0.3, -0.75],
+              "right_arm": [0.7, 0, 0.3]
+            }
+          },
+          "van": {
+            "at": [36.2, 7.4]
+          },
+          "camera": {
+            "at": [43.4, 4.6],
+            "up": 0.6,
+            "aim": "van",
+            "aim_up": 2.6
+          }
+        },
+        {
+          "t": 2.2,
+          "van": {
+            "at": [46, 7.3]
+          },
+          "camera": {
+            "at": [47.4, 2.9],
+            "up": 0.9,
+            "aim": "van",
+            "aim_up": 2.4,
+            "lens": 22
+          }
+        }
+      ],
+      "end": {
+        "van": {
+          "at": [63.5, 7.2]
+        },
+        "kira": {
+          "facing": "west",
+          "look": "camera"
+        }
+      },
+      "camera_end": {
+        "at": [53.6, 5.4],
+        "up": 2.4,
+        "aim": "van",
+        "aim_up": 2.8,
+        "lens": 40
+      }
+    }
+  ]
+}

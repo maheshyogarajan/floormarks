@@ -7,6 +7,7 @@ import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXAMPLES = sorted(n for n in os.listdir(os.path.join(ROOT, "examples")) if n.endswith(".json"))
 CAM = {"at": [3, -3], "up": 1.5, "aim": [3, 2], "aim_up": 0.9, "lens": 28}
 sys.dont_write_bytecode = True
 

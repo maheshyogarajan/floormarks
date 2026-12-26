@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from helpers import CAM, ROOT, load, pixel, read_png, run
+from helpers import CAM, EXAMPLES, ROOT, load, pixel, read_png, run
 
 fm = load("floormarks-full")
 import floormarks_body as fb  # noqa: E402
@@ -304,7 +304,7 @@ class WithoutScultaTests(unittest.TestCase):
             self.assertFalse(os.path.exists(folder))
         for shape in ('box(1, 1, 1) | mat("wet glass_2 - a")', "a = box(1, 1, 1)  # the table's own top\nb = mat('x')"):
             self.assertFalse(fb.names_a_file(shape), shape)
-        for name in os.listdir(os.path.join(ROOT, "examples")):
+        for name in EXAMPLES:
             with open(os.path.join(ROOT, "examples", name), encoding="utf-8") as f:
                 things = json.load(f).get("things", {})
             for t in things.values():
