@@ -4,9 +4,9 @@
 
 [![tests](https://github.com/maheshyogarajan/floormarks/actions/workflows/tests.yml/badge.svg)](https://github.com/maheshyogarajan/floormarks/actions/workflows/tests.yml) ![Python 3.8 or newer](https://img.shields.io/badge/python-3.8%2B-blue) ![No other packages needed](https://img.shields.io/badge/dependencies-none-brightgreen) [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-![Left the plan, right the film. A woman in a yellow jacket runs from a factory, the third floor explodes and throws her over a parked car. The camera changes while she is in the air, and she is still in the same place](docs/demo/blowout.gif)
+![Left the plan, right the film. A red car goes into a spin in front of a black one. In the middle of the spin the camera changes to a view from straight above, and both cars are still in the same place](docs/demo/standoff.gif)
 
-*Left, the plan: a text file. Right, the film. The camera changes while she is in the air, and everything is still where it was.*
+*Left, the plan: a text file. Right, the film. The camera changes in the middle of the spin, and everything is still where it was.*
 
 AI films are made as short clips that are joined afterwards. Most video models do not know where people were in the clip before. So at the cut somebody jumps to the other side, faces the wrong way, or is suddenly back on their feet. On a film set, tape on the floor marks where each actor stands. Floormarks does that for AI video.
 
@@ -14,7 +14,7 @@ You, or your AI assistant, describe the place, the people and the camera once. F
 
 ## What goes in, what comes out
 
-**You write this.** It is the plan of the film above, shortened. The whole file is [blowout.json](examples/blowout.json).
+**You write this.** It is the plan of Blowout, another of our test films, shortened. An explosion throws a woman over a parked car. The whole file is [blowout.json](examples/blowout.json).
 
 ```json
 "people": {"kira": {"card": "characters/kira.json"}},
