@@ -47,6 +47,8 @@ Two more, with the cut in the middle of the action. In The Leap she jumps from a
 | **The Leap**, with Floormarks | ![She jumps, arms wide, seen from behind and above, with a white van on the road below](docs/demo/cuts/leap-with-a.jpg) | ![The same jump from the road, in front of the van](docs/demo/cuts/leap-with-b.jpg) |
 | **Stand-off**, with Floormarks | ![A red car in the middle of a spin in front of a black one](docs/demo/cuts/standoff-with-a.jpg) | ![The same moment from straight above, the car at the same angle](docs/demo/cuts/standoff-with-b.jpg) |
 
+**See the films and the plans move together:** [floormarks.fly.dev](https://floormarks.fly.dev)
+
 **Watch them:** [Blowout](https://github.com/maheshyogarajan/floormarks/releases/download/films/blowout-with-floormarks.mp4) · [The Leap](https://github.com/maheshyogarajan/floormarks/releases/download/films/leap-with-floormarks.mp4) · [Stand-off](https://github.com/maheshyogarajan/floormarks/releases/download/films/standoff-with-floormarks.mp4), ten seconds each. The same three from the script alone, all the cuts side by side, and what went wrong: [how the films were made](docs/demo.md).
 
 In all three, the script alone missed the cut: twice the camera did not change at all, and once she was not in the picture. In an earlier test, a fight in three scenes, everything was made twice. With Floormarks, people kept their places at all four cuts, and with the script alone at one of the four. These are small tests with one video model, made with the full version.
