@@ -1,12 +1,14 @@
 # Floormarks
 
-**Direct AI video like a film set: who stands where, what moves, and what the camera does at every second. Then check every clip against the plan.**
+**Change the camera angle. Keep the action continuous.** Floormarks plans AI video like a film set: who stands where, what moves, and what the camera does at every second.
 
 [![tests](https://github.com/maheshyogarajan/floormarks/actions/workflows/tests.yml/badge.svg)](https://github.com/maheshyogarajan/floormarks/actions/workflows/tests.yml) ![Python 3.8 or newer](https://img.shields.io/badge/python-3.8%2B-blue) ![No other packages needed](https://img.shields.io/badge/dependencies-none-brightgreen) [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-![Left the plan, right the film. A red car goes into a spin in front of a black one. In the middle of the spin the camera changes to a view from straight above, and both cars are still in the same place](docs/demo/standoff.gif)
+![The same cut twice, in slow motion. A man in a white mask stands over a woman with a glowing blue baton raised. The camera changes. Without Floormarks the baton is suddenly down. With Floormarks it is still raised](docs/demo/red-door-cut.gif)
 
-*Left, the plan: a text file. Right, the film. The camera changes in the middle of the spin, and everything is still where it was.*
+*The director asks: "He stands at her feet with the baton raised. Cut to a camera behind her head." Watch the blue baton. Both sides start from the same first clip, and were given the same words, the same pictures and its last frame.*
+
+**Three tries each. With Floormarks the baton was still raised in 3 of 3. Without Floormarks the cut held in 0 of 3.** [All six tries, and how it was tested](docs/demo.md#the-red-door-one-cut-the-same-first-clip)
 
 AI films are made as short clips that are joined afterwards. Most video models do not know where people were in the clip before. So at the cut somebody jumps to the other side, faces the wrong way, or is suddenly back on their feet. On a film set, tape on the floor marks where each actor stands. Floormarks does that for AI video.
 
@@ -14,19 +16,19 @@ You, or your AI assistant, describe the place, the people and the camera once. F
 
 ## What goes in, what comes out
 
-**You write this.** It is the plan of Blowout, another of our test films, shortened. An explosion throws a woman over a parked car. The whole file is [blowout.json](examples/blowout.json).
+**You write this.** It is the plan of that cut, shortened. The whole file is [red-door-cut.json](examples/red-door-cut.json).
 
 ```json
-"people": {"kira": {"card": "characters/kira.json"}},
-"things": {"red_car": {"form": "car", "at": [12.1, 4.4], "turn": "east", "look": "four-door saloon of the 1990s, wet paint, chrome trim"}},
+"people": {"kira": {"card": "characters/kira.json"}, "rook": {"card": "characters/rook.json"}},
+"things": {"door": {"at": [8.45, 2.0], "size": [0.1, 1.1], "height": 2.1, "label": "red steel door"}},
 "clips": [
   {"seconds": 5,
-   "camera": {"at": [9.3, 15.4], "up": 0.8, "aim": [10, 20], "lens": 24},
-   "start":  {"kira": {"at": [10, 20], "facing": "south", "pose": "run"}},
-   "beats":  [{"t": 3.2, "floor_3": {"now": "blown out: a gigantic fireball rolls out of them over the yard"}}],
-   "end":    {"kira": {"at": [11.4, 4.2], "pose": "lie_front", "lift": 1.9}}},
+   "camera": {"at": [5.1, -2.9], "up": 1.4, "aim": [5.3, 2.6], "lens": 31},
+   "start":  {"kira": {"at": [2.75, 2.4], "pose": "run", "facing": "east"}, "rook": {"at": [6.6, 2.5], "facing": "west"}},
+   "end":    {"kira": {"at": [4.2, 2.4], "pose": "lie_back", "head_to": "west"},
+              "rook": {"at": [5.6, 2.45], "arrows": {"right_arm": [0.1, 0.1, 0.95]}}}},
   {"seconds": 5,
-   "camera": {"at": [16.2, -0.9], "up": 0.5, "aim": [12.4, 4.6]}}
+   "camera": {"at": [1.9, 1.5], "up": 0.55, "aim": [5.4, 2.75], "lens": 28}}
 ]
 ```
 
@@ -34,24 +36,22 @@ You, or your AI assistant, describe the place, the people and the camera once. F
 
 | | Last picture before the cut | First picture after it |
 |---|---|---|
-| **The plan** | ![Plan: she is in the air over the red car, the factory behind her](docs/demo/cuts/blowout-plan-a.jpg) | ![Plan: the same moment from the other side of the car](docs/demo/cuts/blowout-plan-b.jpg) |
-| **With Floormarks** | ![Film: she is in the air over the red car, the third floor is burning](docs/demo/cuts/blowout-with-a.jpg) | ![Film: the same moment from the other side of the car](docs/demo/cuts/blowout-with-b.jpg) |
-| **The script alone** | ![Script alone: she jumps in front of a fireball](docs/demo/cuts/blowout-alone-a.jpg) | ![Script alone: the same camera again](docs/demo/cuts/blowout-alone-b.jpg) |
+| **The plan** | ![Plan: she lies on her back, he stands at her feet with one arm raised](docs/demo/cuts/red-plan-a.jpg) | ![Plan: the same moment from behind her head](docs/demo/cuts/red-plan-b.jpg) |
+| **With Floormarks** | ![Film: she lies on the wet roof, he holds the blue baton high](docs/demo/cuts/red-last.jpg) | ![Film: seen from behind her head, the baton is still raised](docs/demo/cuts/red-with-b.jpg) |
+| **Without Floormarks** | *the same picture: both sides share the first clip* | ![Film: seen from behind her head, the baton is down at his side](docs/demo/cuts/red-without-b.jpg) |
 
-Same story, same words, same video model, same pictures of the character. For the clip after the cut, both were given the last frame of the clip before.
-
-Two more, with the cut in the middle of the action. In The Leap she jumps from a row of containers onto a moving van. In Stand-off a car is half-way through a spin.
+Two harder cuts, in the middle of the action. In The Leap she jumps from a row of containers onto a moving van. In Stand-off a car is half-way through a spin. Here each side made its own first clip.
 
 | | Last picture before the cut | First picture after it |
 |---|---|---|
 | **The Leap**, with Floormarks | ![She jumps, arms wide, seen from behind and above, with a white van on the road below](docs/demo/cuts/leap-with-a.jpg) | ![The same jump from the road, in front of the van](docs/demo/cuts/leap-with-b.jpg) |
+| Without Floormarks: she is gone | ![She jumps off a container toward a white van](docs/demo/cuts/leap-alone-a.jpg) | ![Only the front of the van in the rain](docs/demo/cuts/leap-alone-b.jpg) |
 | **Stand-off**, with Floormarks | ![A red car in the middle of a spin in front of a black one](docs/demo/cuts/standoff-with-a.jpg) | ![The same moment from straight above, the car at the same angle](docs/demo/cuts/standoff-with-b.jpg) |
+| Without Floormarks: the camera did not change | ![Two cars in smoke, seen from far away](docs/demo/cuts/standoff-alone-a.jpg) | ![The same view again](docs/demo/cuts/standoff-alone-b.jpg) |
 
-**See the films and the plans move together:** [floormarks.fly.dev](https://floormarks.fly.dev)
+**See the cuts and the plans move:** [floormarks.fly.dev](https://floormarks.fly.dev). **How every film was made, and what went wrong:** [the test films](docs/demo.md).
 
-**Watch them:** [Blowout](https://github.com/maheshyogarajan/floormarks/releases/download/films/blowout-with-floormarks.mp4) · [The Leap](https://github.com/maheshyogarajan/floormarks/releases/download/films/leap-with-floormarks.mp4) · [Stand-off](https://github.com/maheshyogarajan/floormarks/releases/download/films/standoff-with-floormarks.mp4), ten seconds each. The same three from the script alone, all the cuts side by side, and what went wrong: [how the films were made](docs/demo.md).
-
-In all three, the script alone missed the cut: twice the camera did not change at all, and once she was not in the picture. In an earlier test, a fight in three scenes, everything was made twice. With Floormarks, people kept their places at all four cuts, and with the script alone at one of the four. These are small tests with one video model, made with the full version.
+You do not always need it. We also filmed [a calm scene at a coffee table](docs/demo.md#a-coffee-table-where-floormarks-made-no-difference), and it held without Floormarks too. These are small tests with one video model, made with the full version. Floormarks plans new clips. It does not repair a finished video.
 
 ## Move the camera
 
@@ -146,12 +146,12 @@ The same command works in the MCP settings of other programs. The formats for in
 
 ## Use it without an assistant
 
-This makes the whole plan of Blowout, in a few seconds (on Windows, `python` or `py` instead of `python3`):
+This makes the whole plan of The Red Door, in a few seconds (on Windows, `python` or `py` instead of `python3`):
 
 ```
 git clone https://github.com/maheshyogarajan/floormarks
 cd floormarks
-python3 skills/floormarks-full/scripts/floormarks.py pack examples/blowout.json --out out
+python3 skills/floormarks-full/scripts/floormarks.py pack examples/red-door-cut.json --out out
 ```
 
 | Command | What it does |

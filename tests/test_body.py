@@ -87,6 +87,26 @@ class PackTests(unittest.TestCase):
         top = max(p[2] for p in parts["table"][0])
         self.assertAlmostEqual(top, 0.75, places=5)
 
+    def test_glb_with_a_stretched_part(self):
+        """Sculta writes two parts of the same form as one mesh, and stretches the second."""
+        box = [(x, y, z) for x in (-0.2, 0.2) for y in (-0.2, 0.2) for z in (0.0, 0.03)]
+        path = os.path.join(self.folder, "stretched.glb")
+        fb.write_glb(path, [("foot", box, [(0.6, 0.0, 0.8)] * 8, [(0, 1, 2)], (9, 9, 9))])
+        with open(path, "rb") as f:
+            raw = f.read()
+        n = int.from_bytes(raw[12:16], "little")
+        doc = json.loads(raw[20:20 + n].decode("utf-8"))
+        doc["nodes"][0]["scale"] = [0.5, 20, 0.5]        # glTF: the second number is up
+        text = json.dumps(doc).encode("utf-8")
+        text += b" " * (-len(text) % 4)
+        with open(path, "wb") as f:
+            f.write(raw[:12] + len(text).to_bytes(4, "little") + raw[16:20] + text + raw[20 + n:])
+        pts, nor = fb.read_glb(path)["foot"][:2]
+        for k, low, high in ((0, -0.1, 0.1), (1, -0.1, 0.1), (2, 0.0, 0.6)):
+            self.assertAlmostEqual(min(p[k] for p in pts), low, places=5)
+            self.assertAlmostEqual(max(p[k] for p in pts), high, places=5)
+        self.assertGreater(nor[0][0], 0.99)              # a stretched side leans less
+
 
 class PictureTests(unittest.TestCase):
     def small(self, clip, things=None, width=480, **people):

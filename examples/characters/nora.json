@@ -1,0 +1,9 @@
+{
+ "format": "floormarks.character/1",
+ "name": "Nora",
+ "look": "woman of about 30, shoulder-length curly dark hair, emerald-green knitted jumper, dark blue jeans",
+ "height": 1.68,
+ "color": "#1f9d61",
+ "pictures": ["nora.jpg"],
+ "keep": "hair loose, green jumper"
+}

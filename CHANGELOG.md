@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.1
+
+- Special shapes: a shape with two parts of the same form, such as a table top and its foot, stopped with "turned or scaled parts". It now works.
+- The prompt for a clip with moving things no longer says that nobody holds a pose, when the story says that somebody does.
+- New test films, tested more strictly: both sides start from the same first clip, with three tries each. Two new examples, `red-door-cut.json` and `coffee.json`, and two new characters.
+
 ## 0.1.0
 
 First version.

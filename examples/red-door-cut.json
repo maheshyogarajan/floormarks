@@ -1,0 +1,210 @@
+{
+ "floormarks": 1,
+ "place": {
+  "name": "City rooftop at night",
+  "look": "photorealistic live-action film, heavy rain at night, wet black flat roof with puddles, city lights far behind, cold blue light",
+  "width": 11,
+  "depth": 7.5
+ },
+ "frame": "16:9",
+ "things": {
+  "stairhouse": {
+   "at": [
+    9.4,
+    2.3
+   ],
+   "size": [
+    1.8,
+    2.8
+   ],
+   "height": 2.7,
+   "color": "#59606b",
+   "label": "concrete stair house",
+   "look": "plain grey concrete block with a flat roof and one small lamp above its door"
+  },
+  "door": {
+   "at": [
+    8.45,
+    2.0
+   ],
+   "size": [
+    0.1,
+    1.1
+   ],
+   "height": 2.1,
+   "color": "#d11f2a",
+   "label": "red steel door",
+   "look": "bright red painted steel, closed"
+  },
+  "tank": {
+   "at": [
+    7.3,
+    6.0
+   ],
+   "size": [
+    1.8,
+    1.8
+   ],
+   "height": 2.6,
+   "color": "#8b979f",
+   "label": "round steel water tank",
+   "look": "upright round drum of riveted grey steel, standing on the roof",
+   "shape": "cyl(0.9, 2.6, at=(0, 0, 1.3))"
+  },
+  "stairs": {
+   "at": [
+    8.45,
+    4.35
+   ],
+   "size": [
+    0.9,
+    1.3
+   ],
+   "height": 1.3,
+   "turn": 90,
+   "color": "#7f868c",
+   "label": "metal stairs",
+   "look": "short grey metal flight with a handrail, beside the stair house",
+   "shape": "box(0.9, 0.26, 0.08, at=[(0, -0.52, 0.22), (0, -0.26, 0.48), (0, 0, 0.74), (0, 0.26, 1.0), (0, 0.52, 1.26)])"
+  }
+ },
+ "people": {
+  "kira": {
+   "card": "characters/kira.json"
+  },
+  "rook": {
+   "card": "characters/rook.json"
+  }
+ },
+ "clips": [
+  {
+   "id": "1",
+   "seconds": 5,
+   "camera": {
+    "at": [
+     5.1,
+     -2.9
+    ],
+    "up": 1.4,
+    "aim": [
+     5.3,
+     2.6
+    ],
+    "aim_up": 0.95,
+    "lens": 31
+   },
+   "start": {
+    "kira": {
+     "at": [
+      2.75,
+      2.4
+     ],
+     "pose": "run",
+     "facing": "east"
+    },
+    "rook": {
+     "at": [
+      6.6,
+      2.5
+     ],
+     "facing": "west"
+    }
+   },
+   "action": "Kira sprints through the rain toward the red door. Rook stands in her way. He drops low and sweeps her legs away, and she crashes flat on her back in a splash of water. Rook rises, stands at her feet and lifts the glowing baton high above his head.",
+   "beats": [
+    {
+     "t": 1.6,
+     "kira": {
+      "at": [
+       4.4,
+       2.4
+      ],
+      "pose": "run",
+      "facing": "east"
+     },
+     "rook": {
+      "at": [
+       5.6,
+       2.5
+      ],
+      "pose": "crouch",
+      "facing": "west"
+     }
+    },
+    {
+     "t": 2.6,
+     "kira": {
+      "at": [
+       4.2,
+       2.4
+      ],
+      "pose": "lie_back",
+      "head_to": "west"
+     }
+    }
+   ],
+   "end": {
+    "rook": {
+     "at": [
+      5.6,
+      2.45
+     ],
+     "pose": "stand",
+     "facing": "west",
+     "arrows": {
+      "right_arm": [
+       0.1,
+       0.1,
+       0.95
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "2",
+   "seconds": 5,
+   "camera": {
+    "at": [
+     1.9,
+     1.5
+    ],
+    "up": 0.55,
+    "aim": [
+     5.4,
+     2.75
+    ],
+    "aim_up": 1.0,
+    "lens": 28
+   },
+   "action": "The same second, seen from near the ground behind Kira's head. She lies on her back on the wet roof. Rook stands at her feet with the baton raised high. Then the baton comes down. Kira jerks her head aside and it smashes into the roof, blue sparks flying. She kicks him in the chest with both feet, and he staggers backward toward the red door.",
+   "beats": [
+    {
+     "t": 1.0,
+     "rook": {}
+    },
+    {
+     "t": 2.4,
+     "rook": {
+      "at": [
+       5.3,
+       2.5
+      ],
+      "pose": "bend",
+      "facing": "west"
+     }
+    }
+   ],
+   "end": {
+    "rook": {
+     "at": [
+      6.9,
+      2.4
+     ],
+     "pose": "bend",
+     "facing": "west"
+    }
+   }
+  }
+ ]
+}

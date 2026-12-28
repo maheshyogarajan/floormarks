@@ -36,7 +36,7 @@ import tempfile
 import unicodedata
 import zlib
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # How far something may drift across a join before it counts as a jump.
@@ -1603,7 +1603,7 @@ def prompt(scene, i):
     crowd = any(st for _, st in c.keys)
     loose = (steered(c) or rolls(c)) and not getattr(scene, "exact", False)      # a video model moves people better when it is only told where they begin and end
     if loose:
-        out.append("Between the opening frame and the final frame the movement%s is yours: natural and forceful, with real weight, momentum and impact.%s" % ((" of the people", " Nobody holds a pose.") if crowd else ("", "")))
+        out.append("Between the opening frame and the final frame the movement%s is yours: natural and forceful, with real weight, momentum and impact.%s" % ((" of the people", " Nobody holds a pose unless the story says so.") if crowd else ("", "")))
     for (t, st), (_, stage), (_, was), (_, old) in zip(c.keys[1:-1], c.stages[1:-1], c.stages, c.keys):
         cam = c.cam_start if still else blend(scene, c, t)
         lines = ([by_then(stage, cam, w, s, st) for w, s in st.items() if w not in old or old[w]["pose"] != s["pose"] or math.dist(old[w]["at"], s["at"]) > 0.3] if loose else

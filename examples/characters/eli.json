@@ -1,0 +1,9 @@
+{
+ "format": "floormarks.character/1",
+ "name": "Eli",
+ "look": "man of about 35, short dark hair, short neat beard, navy-blue jacket over a white open-collar shirt",
+ "height": 1.82,
+ "color": "#2f5fd0",
+ "pictures": ["eli.jpg"],
+ "keep": "navy-blue jacket on, short beard"
+}

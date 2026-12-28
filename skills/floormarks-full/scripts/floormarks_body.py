@@ -59,19 +59,20 @@ def read_glb(path):
 
     parts = {}
 
-    def visit(i, move):
+    def visit(i, move, big):    # a part that is another one stretched comes with a scale of its own
         node = doc["nodes"][i]
-        t = node.get("translation", (0, 0, 0))
-        fm.need("matrix" not in node and node.get("rotation", [0, 0, 0, 1])[:3] == [0, 0, 0] and set(node.get("scale", [1])) == {1},
-                "%s has turned or scaled parts, which are not supported here" % path)
-        move = tuple(a + b for a, b in zip(move, t))
+        own = node.get("scale", (1, 1, 1))
+        fm.need("matrix" not in node and node.get("rotation", [0, 0, 0, 1])[:3] == [0, 0, 0] and min(own) > 0,
+                "%s has turned or mirrored parts, which are not supported here" % path)
+        move = tuple(a + s * b for a, s, b in zip(move, big, node.get("translation", (0, 0, 0))))
+        big = tuple(a * b for a, b in zip(big, own))
         if "mesh" in node:
             for prim in doc["meshes"][node["mesh"]]["primitives"]:
-                pts = [(p[0] + move[0], -p[2] - move[2], p[1] + move[1]) for p in values(prim["attributes"]["POSITION"])]
+                pts = [(p[0] * big[0] + move[0], -p[2] * big[2] - move[2], p[1] * big[1] + move[1]) for p in values(prim["attributes"]["POSITION"])]
                 idx = values(prim["indices"]) if "indices" in prim else list(range(len(pts)))
                 tris = list(zip(idx[0::3], idx[1::3], idx[2::3]))
                 if "NORMAL" in prim["attributes"]:
-                    nor = [(p[0], -p[2], p[1]) for p in values(prim["attributes"]["NORMAL"])]
+                    nor = [(p[0], -p[2], p[1]) if big == (1, 1, 1) else unit((p[0] / big[0], -p[2] / big[2], p[1] / big[1])) for p in values(prim["attributes"]["NORMAL"])]
                 else:
                     pts, nor, tris = flat_normals(pts, tris)
                 colour = None
@@ -83,9 +84,9 @@ def read_glb(path):
                     name += "_"
                 parts[name] = (pts, nor, tris, colour)
         for k in node.get("children", ()):
-            visit(k, move)
+            visit(k, move, big)
     for root in doc["scenes"][doc.get("scene", 0)]["nodes"]:
-        visit(root, (0.0, 0.0, 0.0))
+        visit(root, (0.0, 0.0, 0.0), (1, 1, 1))
     return parts
 
 
